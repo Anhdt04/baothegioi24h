@@ -1,0 +1,94 @@
+---
+import '../../styles/global.css';
+import { createSessionToken, SESSION_COOKIE, sessionCookieOptions, verifySetupPassword } from '../../lib/server/auth';
+import {
+  authenticate,
+  countUsers,
+  createUser,
+  getSessionUser,
+  normalizeUsername,
+  PASSWORD_MIN,
+  validateName,
+  validateNewPassword,
+  validateUsername,
+} from '../../lib/server/users';
+
+// Đã đăng nhập thì vào thẳng admin.
+if (await getSessionUser(Astro.cookies.get(SESSION_COOKIE)?.value)) return Astro.redirect('/admin');
+
+// Chưa có tài khoản nào: hiện form tạo tài khoản đầu tiên (cần mật khẩu khởi tạo = secret ADMIN_PASSWORD_HASH).
+const setupMode = (await countUsers()) === 0;
+let error = '';
+let username = '';
+let name = '';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  username = normalizeUsername(String(form.get('username') ?? ''));
+  const password = String(form.get('password') ?? '');
+
+  if (setupMode) {
+    name = String(form.get('name') ?? '').trim();
+    const confirm = String(form.get('confirm') ?? '');
+    if (!(await verifySetupPassword(String(form.get('setup_password') ?? '')))) error = 'Sai mật khẩu khởi tạo.';
+    else error = validateUsername(username) ?? validateName(name) ?? validateNewPassword(password, confirm, username) ?? '';
+    if (!error) {
+      // Kiểm tra lại: tránh 2 người cùng tạo tài khoản đầu tiên một lúc.
+      if ((await countUsers()) > 0) return Astro.redirect('/admin/login', 303);
+      const r = await createUser({ username, name, password });
+      if (r.error) error = r.error;
+      else {
+        Astro.cookies.set(SESSION_COOKIE, await createSessionToken(r.user), sessionCookieOptions);
+        return Astro.redirect('/admin?ok=' + encodeURIComponent('Đã tạo tài khoản quản trị đầu tiên.'), 303);
+      }
+    }
+  } else {
+    const r = await authenticate(username, password);
+    if (r.user) {
+      Astro.cookies.set(SESSION_COOKIE, await createSessionToken(r.user), sessionCookieOptions);
+      return Astro.redirect('/admin', 303);
+    }
+    error = r.error;
+  }
+}
+
+const input = 'w-full rounded border border-neutral-300 px-3 py-2 focus:border-brand focus:outline-none';
+---
+
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <title>{setupMode ? 'Tạo tài khoản quản trị' : 'Đăng nhập admin'}</title>
+  </head>
+  <body class="grid min-h-screen place-items-center bg-neutral-100 p-4">
+    {
+      setupMode ? (
+        <form method="post" class="grid w-full max-w-sm gap-3 rounded-lg bg-white p-6 shadow">
+          <h1 class="text-lg font-bold text-brand">Tạo tài khoản quản trị đầu tiên</h1>
+          <p class="text-sm text-neutral-600">Web chưa có tài khoản nào. Nhập mật khẩu khởi tạo (secret <code>ADMIN_PASSWORD_HASH</code>) để tạo tài khoản đầu tiên. Các tài khoản sau tạo trong trang Tài khoản.</p>
+          <input name="setup_password" type="password" required autofocus autocomplete="off" placeholder="Mật khẩu khởi tạo" class={input} />
+          <hr class="border-neutral-200" />
+          <input name="username" value={username} required autocomplete="username" placeholder="Tên đăng nhập" class={input} />
+          <input name="name" value={name} required placeholder="Tên hiển thị" class={input} />
+          <input name="password" type="password" required minlength={PASSWORD_MIN} autocomplete="new-password" placeholder={`Mật khẩu mới (ít nhất ${PASSWORD_MIN} ký tự)`} class={input} />
+          <input name="confirm" type="password" required minlength={PASSWORD_MIN} autocomplete="new-password" placeholder="Nhập lại mật khẩu mới" class={input} />
+          {error && <p class="text-sm text-red-600">{error}</p>}
+          <button class="mt-1 w-full rounded bg-brand py-2 font-semibold text-white">Tạo tài khoản và đăng nhập</button>
+        </form>
+      ) : (
+        <form method="post" class="grid w-full max-w-xs gap-3 rounded-lg bg-white p-6 shadow">
+          <h1 class="text-lg font-bold text-brand">Đăng nhập admin</h1>
+          <input name="username" value={username} required autofocus autocomplete="username" placeholder="Tên đăng nhập" class={input} />
+          <input name="password" type="password" required autocomplete="current-password" placeholder="Mật khẩu" class={input} />
+          {error && <p class="text-sm text-red-600">{error}</p>}
+          <button class="mt-1 w-full rounded bg-brand py-2 font-semibold text-white">Đăng nhập</button>
+          <p class="text-xs text-neutral-500">Quên mật khẩu? Nhờ một quản trị viên khác đặt lại trong trang Tài khoản.</p>
+        </form>
+      )
+    }
+  </body>
+</html>

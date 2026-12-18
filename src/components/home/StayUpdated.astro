@@ -1,0 +1,36 @@
+---
+import Icon from '../common/Icon.astro';
+
+const id = `sub-${Math.random().toString(36).slice(2, 7)}`;
+---
+
+<div class="stay">
+  <Icon name="clap" size={40} />
+  <b>Stay Updated</b>
+  <span>Get the latest stories in your inbox!</span>
+  <form method="post" action="/api/subscribe" data-subscribe>
+    <label class="sr-only" for={id}>Email</label>
+    <input id={id} name="email" type="email" required placeholder="Your email" autocomplete="email" />
+    <button class="btn">Subscribe</button>
+  </form>
+</div>
+
+<script>
+  // Gửi bằng fetch để không rời trang; nếu JS tắt thì form vẫn gửi bình thường.
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-subscribe]')) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = form.querySelector('button')!;
+      btn.disabled = true;
+      const res = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } }).catch(() => null);
+      const p = document.createElement('p');
+      p.className = 'ok';
+      p.textContent = res?.ok ? 'Thanks! You will get new stories by email.' : 'Something went wrong. Please check your email and try again.';
+      if (res?.ok) form.replaceWith(p);
+      else {
+        btn.disabled = false;
+        form.insertAdjacentElement('afterend', p);
+      }
+    });
+  }
+</script>

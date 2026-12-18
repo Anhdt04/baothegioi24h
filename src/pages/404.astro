@@ -1,0 +1,14 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+Astro.response.status = 404;
+---
+
+<BaseLayout title="Page not found" noindex noAds>
+  <div class="w">
+    <div class="page">
+      <h1>Page not found</h1>
+      <p>The page you are looking for does not exist or has been moved.</p>
+      <p><a class="btn" href="/" style="color:#fff">Back to home</a></p>
+    </div>
+  </div>
+</BaseLayout>

@@ -1,0 +1,21 @@
+---
+// Trang mục theo ngôn ngữ: /untold-stories, /unerzahlte-geschichten, ...
+// Trang tĩnh (/about, /trending...) luôn được ưu tiên hơn route động này.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import StoryListing from '../components/story/StoryListing.astro';
+import { getSection, listPage } from '../lib/server/stories';
+import { pageParam } from '../lib/format';
+
+const section = await getSection(Astro.params.section!);
+if (!section) return Astro.rewrite('/404');
+
+const page = pageParam(Astro.url);
+const { items, pages, total } = await listPage({ sectionId: section.id }, page);
+// Trang vượt quá số trang thật thì 404 (tránh Google bò vào vô số trang rỗng).
+if (page > pages) return Astro.rewrite('/404');
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
+---
+
+<BaseLayout title={section.name} noAds={items.length === 0} description={`${section.name} – ${total} stories on BaoTheGioi24h.`} lang={section.lang} section={section.slug}>
+  <StoryListing title={section.name} subtitle={`${total} stories`} items={items} page={page} pages={pages} />
+</BaseLayout>

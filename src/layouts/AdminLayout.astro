@@ -1,0 +1,72 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  /** Thông báo sau khi lưu (lấy từ ?ok= trên URL nếu không truyền). */
+  flash?: string | null;
+  error?: string | null;
+}
+const { title, error } = Astro.props;
+const flash = Astro.props.flash ?? Astro.url.searchParams.get('ok');
+const path = Astro.url.pathname;
+// Trên admin.<domain>, "/" chuyển về /admin → link ra web chính phải ghi đủ domain
+const siteHome = Astro.url.hostname.startsWith('admin.') ? `https://${Astro.url.hostname.slice(6)}/` : '/';
+const nav = [
+  { href: '/admin', label: 'Truyện', on: path === '/admin' || (path.startsWith('/admin/stories/') && path !== '/admin/stories/new') },
+  { href: '/admin/stories/new', label: '+ Thêm truyện', on: path === '/admin/stories/new' },
+  { href: '/admin/categories', label: 'Mục, Danh mục & Tag', on: path.startsWith('/admin/categories') },
+  { href: '/admin/ads', label: 'Quảng cáo', on: path.startsWith('/admin/ads') },
+  { href: '/admin/settings', label: 'Cài đặt', on: path.startsWith('/admin/settings') },
+  { href: '/admin/users', label: 'Tài khoản', on: path.startsWith('/admin/users') },
+];
+const me = Astro.locals.user;
+---
+
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <title>{title} · Admin</title>
+    <slot name="head" />
+  </head>
+  <body class="min-h-screen bg-neutral-100 text-neutral-900">
+    <div class="md:grid md:min-h-screen md:grid-cols-[220px_1fr]">
+      <aside class="bg-[#1d1416] text-sm text-neutral-300 md:flex md:flex-col">
+        <a href="/admin" class="hidden items-center gap-2 px-5 py-5 font-bold text-white md:flex">
+          <img src="/logo.webp" width="61" height="36" alt="" class="h-9 w-auto" />
+          <span>BaoTheGioi24h<small class="block text-xs font-normal text-neutral-400">Quản trị</small></span>
+        </a>
+        <nav class="flex gap-1 overflow-x-auto p-2 md:flex-col md:p-3">
+          {
+            nav.map((n) => (
+              <a href={n.href} class:list={['rounded-lg px-3 py-2.5 font-medium whitespace-nowrap hover:bg-white/10', n.on && 'bg-brand text-white hover:bg-brand']}>
+                {n.label}
+              </a>
+            ))
+          }
+          <a href={siteHome} target="_blank" class="rounded-lg px-3 py-2.5 whitespace-nowrap hover:bg-white/10 md:mt-6">Xem trang web ↗</a>
+          {
+            me && (
+              <a href="/admin/account" title="Tài khoản của tôi · đổi mật khẩu" class:list={['rounded-lg px-3 py-2.5 whitespace-nowrap hover:bg-white/10', path.startsWith('/admin/account') && 'bg-brand text-white hover:bg-brand']}>
+                👤 {me.name}
+              </a>
+            )
+          }
+          <form method="post" action="/api/admin/logout">
+            <button class="w-full rounded-lg px-3 py-2.5 text-left whitespace-nowrap hover:bg-white/10">Đăng xuất</button>
+          </form>
+        </nav>
+      </aside>
+      <main class="min-w-0 p-4 md:p-8">
+        <h1 class="mb-5 text-2xl font-bold">{title}</h1>
+        {flash && <p class="mb-4 rounded-lg bg-green-50 px-4 py-2.5 text-sm text-green-800 ring-1 ring-green-200">{flash}</p>}
+        {error && <p class="mb-4 rounded-lg bg-red-50 px-4 py-2.5 text-sm text-red-800 ring-1 ring-red-200">{error}</p>}
+        <slot />
+      </main>
+    </div>
+  </body>
+</html>

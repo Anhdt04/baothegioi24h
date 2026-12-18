@@ -1,0 +1,17 @@
+---
+import StaticPage from '../layouts/StaticPage.astro';
+import { getSettings } from '../lib/server/settings';
+
+// Không prerender: email liên hệ lấy từ Cài đặt. Cache CDN 1 giờ.
+const { contact_email } = await getSettings();
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+---
+
+<StaticPage title="About Us" description="About BaoTheGioi24h – who we are and what we publish.">
+  <!-- TODO: nội dung thật từ khách. Google AdSense yêu cầu trang About rõ ràng, không để trống. -->
+  <p>BaoTheGioi24h is a reading site for short stories in many languages: romance, family drama, rebirth, historical and fantasy. New stories are published every day by our editors.</p>
+  <h2>What we publish</h2>
+  <p>Original and translated stories, edited for easy reading on the phone. Each story credits its source where it has one.</p>
+  <h2>Contact the team</h2>
+  <p>Write to us at <a href={`mailto:${contact_email}`}>{contact_email}</a>.</p>
+</StaticPage>

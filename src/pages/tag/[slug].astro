@@ -1,0 +1,20 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import StoryListing from '../../components/story/StoryListing.astro';
+import { getTag, listPage } from '../../lib/server/stories';
+import { pageParam } from '../../lib/format';
+
+const slug = Astro.params.slug!;
+const tag = await getTag(slug);
+if (!tag) return Astro.rewrite('/404');
+
+const page = pageParam(Astro.url);
+const { items, pages, total } = await listPage({ tagSlug: slug }, page);
+// Trang vượt quá số trang thật thì 404 (tránh Google bò vào vô số trang rỗng).
+if (page > pages) return Astro.rewrite('/404');
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
+---
+
+<BaseLayout title={`#${tag.name}`} noAds={items.length === 0} description={`Stories tagged ${tag.name}.`}>
+  <StoryListing title={`#${tag.name}`} subtitle={`${total} stories`} items={items} page={page} pages={pages} />
+</BaseLayout>

@@ -1,0 +1,23 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import StoryListing from '../components/story/StoryListing.astro';
+import { listPage } from '../lib/server/stories';
+import { pageParam } from '../lib/format';
+
+const q = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 100);
+const page = pageParam(Astro.url);
+const { items, pages, total } = q ? await listPage({ q }, page) : { items: [], pages: 1, total: 0 };
+// Trang vượt quá số trang thật thì 404 (tránh Google bò vào vô số trang rỗng).
+if (page > pages) return Astro.rewrite('/404');
+---
+
+<BaseLayout title={q ? `Search: ${q}` : 'Search'} noAds={items.length === 0} noindex>
+  <StoryListing
+    title={q ? `Results for “${q}”` : 'Search'}
+    subtitle={q ? `${total} stories` : undefined}
+    items={items}
+    page={page}
+    pages={pages}
+    empty={q ? 'No stories found. Try another keyword.' : 'Type a keyword in the search box.'}
+  />
+</BaseLayout>

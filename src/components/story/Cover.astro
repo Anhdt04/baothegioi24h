@@ -1,0 +1,26 @@
+---
+// Ảnh bìa: ảnh thật từ R2 nếu có, không thì ảnh minh hoạ SVG theo thể loại.
+import { coverArt } from '../../lib/cover-art';
+import { mediaUrl } from '../../lib/server/storage';
+
+interface Props {
+  story: { id: number; title: string; coverKey: string | null };
+  categorySlug?: string | null;
+  eager?: boolean;
+}
+const { story, categorySlug, eager = false } = Astro.props;
+---
+
+{
+  story.coverKey ? (
+    <img
+      src={mediaUrl(story.coverKey)}
+      alt={story.title}
+      loading={eager ? 'eager' : 'lazy'}
+      fetchpriority={eager ? 'high' : undefined}
+      decoding="async"
+    />
+  ) : (
+    <Fragment set:html={coverArt(story.id, categorySlug)} />
+  )
+}

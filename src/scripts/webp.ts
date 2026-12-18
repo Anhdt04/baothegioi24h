@@ -1,0 +1,46 @@
+/**
+ * Nén ảnh sang WebP ngay trên trình duyệt (canvas), rồi upload lên /api/admin/upload.
+ * Workers không chạy được sharp, Cloudflare Images thì tính phí, nên nén ở đây.
+ */
+export interface Compressed {
+  blob: Blob;
+  width: number;
+  height: number;
+  before: number;
+  after: number;
+}
+
+export async function compressToWebp(file: File, maxSide = 1600, quality = 0.82): Promise<Compressed> {
+  // GIF động: giữ nguyên (canvas chỉ lấy khung đầu).
+  if (file.type === 'image/gif') return { blob: file, width: 0, height: 0, before: file.size, after: file.size };
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close();
+  let blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/webp', quality));
+  // Trình duyệt cũ không xuất được WebP -> JPEG.
+  if (!blob || blob.type !== 'image/webp') blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', quality));
+  if (!blob) throw new Error('Không nén được ảnh');
+  // Ảnh gốc đã nhỏ hơn bản nén thì giữ ảnh gốc.
+  if (blob.size >= file.size && ['image/webp', 'image/jpeg', 'image/png'].includes(file.type) && scale === 1) blob = file;
+  return { blob, width: canvas.width, height: canvas.height, before: file.size, after: blob.size };
+}
+
+export async function uploadImage(c: Compressed, folder: 'covers' | 'content') {
+  const fd = new FormData();
+  const ext = c.blob.type.split('/')[1] ?? 'webp';
+  fd.append('file', new File([c.blob], `image.${ext}`, { type: c.blob.type }));
+  fd.append('folder', folder);
+  const res = await fetch('/api/admin/upload', { method: 'POST', body: fd });
+  const json = (await res.json().catch(() => ({}))) as { key?: string; url?: string; error?: string };
+  if (!res.ok || !json.key) throw new Error(json.error ?? `Upload lỗi (${res.status})`);
+  return json as { key: string; url: string };
+}
+
+export const formatBytes = (n: number) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+
+export const describe = (c: Compressed) =>
+  `Đã nén: ${formatBytes(c.before)} → ${formatBytes(c.after)}${c.width ? ` (${c.width}×${c.height}px)` : ''}`;

@@ -1,0 +1,16 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import StoryListing from '../components/story/StoryListing.astro';
+import { listPage } from '../lib/server/stories';
+import { pageParam } from '../lib/format';
+
+const page = pageParam(Astro.url);
+const { items, pages } = await listPage({ sort: 'views' }, page);
+// Trang vượt quá số trang thật thì 404 (tránh Google bò vào vô số trang rỗng).
+if (page > pages) return Astro.rewrite('/404');
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=900');
+---
+
+<BaseLayout title="Trending Now" noAds={items.length === 0} description="The most popular stories right now.">
+  <StoryListing title="Trending Now" subtitle="Most popular stories" items={items} page={page} pages={pages} />
+</BaseLayout>

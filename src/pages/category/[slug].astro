@@ -1,0 +1,23 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import StoryListing from '../../components/story/StoryListing.astro';
+import CategoryChips from '../../components/story/CategoryChips.astro';
+import { getCategory, listCategories, listPage } from '../../lib/server/stories';
+import { pageParam } from '../../lib/format';
+
+const slug = Astro.params.slug!;
+const category = await getCategory(slug);
+if (!category) return Astro.rewrite('/404');
+
+const page = pageParam(Astro.url);
+const [categories, { items, pages, total }] = await Promise.all([listCategories(), listPage({ categorySlug: slug }, page)]);
+// Trang vượt quá số trang thật thì 404 (tránh Google bò vào vô số trang rỗng).
+if (page > pages) return Astro.rewrite('/404');
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
+---
+
+<BaseLayout title={`${category.name} Stories`} noAds={items.length === 0} description={`Read the best ${category.name.toLowerCase()} stories.`}>
+  <StoryListing title={category.name} subtitle={`${total} stories`} items={items} page={page} pages={pages}>
+    <CategoryChips categories={categories} active={slug} />
+  </StoryListing>
+</BaseLayout>

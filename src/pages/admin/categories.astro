@@ -1,0 +1,139 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import Icon from '../../components/common/Icon.astro';
+import { adminListCategories, adminListSections, adminListTags, deleteCategory, deleteSection, HOT_TREND_MAX, saveCategory, saveSection, SECTION_LANGS, toggleHotTrend } from '../../lib/server/admin';
+import { CATEGORY_ICON_CHOICES as icons, categoryIcon } from '../../lib/icons';
+
+let error: string | null = null;
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('_action'));
+  const id = Number(form.get('id')) || null;
+  let ok = '';
+  if (action === 'save') {
+    error = await saveCategory(id, {
+      name: String(form.get('name') ?? '').trim(),
+      slug: String(form.get('slug') ?? '').trim(),
+      icon: String(form.get('icon') ?? '') || null,
+      sortOrder: Number(form.get('sortOrder')) || 0,
+    });
+    ok = id ? 'Đã lưu danh mục.' : 'Đã thêm danh mục.';
+  } else if (action === 'delete' && id) {
+    await deleteCategory(id);
+    ok = 'Đã xoá danh mục. Truyện trong danh mục đó chuyển sang "chưa chọn thể loại".';
+  } else if (action === 'section-save') {
+    error = await saveSection(id, {
+      name: String(form.get('name') ?? '').trim(),
+      slug: String(form.get('slug') ?? '').trim(),
+      lang: String(form.get('lang') ?? 'en'),
+      sortOrder: Number(form.get('sortOrder')) || 0,
+    });
+    ok = id ? 'Đã lưu mục.' : 'Đã thêm mục.';
+  } else if (action === 'section-delete' && id) {
+    await deleteSection(id);
+    ok = 'Đã xoá mục. Bài trong mục đó chuyển sang "chưa có mục".';
+  } else if (action === 'hot' && id) {
+    error = await toggleHotTrend(id);
+    ok = 'Đã cập nhật Hot Trends.';
+  }
+  if (!error) return Astro.redirect(`/admin/categories?ok=${encodeURIComponent(ok)}`, 303);
+}
+
+const [secs, cats, tags] = await Promise.all([adminListSections(), adminListCategories(), adminListTags()]);
+const nextSecOrder = Math.max(0, ...secs.map((c) => c.sortOrder)) + 1;
+const input = 'w-full rounded-lg border border-neutral-300 bg-white px-2.5 py-1.5 focus:border-brand focus:outline-none';
+const nextOrder = Math.max(0, ...cats.map((c) => c.sortOrder)) + 1;
+---
+
+<AdminLayout title="Mục, Danh mục & Tag" error={error}>
+  <h2 class="mb-2 text-lg font-bold">Mục theo ngôn ngữ (menu chính)</h2>
+  <p class="mb-3 text-sm text-neutral-600">Hiện trên thanh menu đỏ, mỗi mục là một trang <code>/đường-dẫn</code> và một khối trên trang chủ. Mỗi bài viết chọn 1 mục. "Ngôn ngữ" giúp Google/AdSense nhận đúng ngôn ngữ của bài.</p>
+  <div class="mb-8 overflow-x-auto rounded-xl bg-white">
+    <div class="grid min-w-[760px] grid-cols-[1fr_1fr_120px_70px_50px_auto] gap-2 border-b px-2 py-2 text-xs text-neutral-500">
+      <span>Tên hiện trên menu</span><span>Đường dẫn /</span><span>Ngôn ngữ</span><span>Thứ tự</span><span class="text-right">Bài</span><span></span>
+    </div>
+    {
+      secs.map((c) => (
+        <form method="post" class="grid min-w-[760px] grid-cols-[1fr_1fr_120px_70px_50px_auto] items-center gap-2 border-t border-neutral-100 p-2 text-sm">
+          <input type="hidden" name="id" value={c.id} />
+          <input name="name" value={c.name} required class={input} aria-label="Tên mục" />
+          <input name="slug" value={c.slug} required class={input} aria-label="Đường dẫn" />
+          <select name="lang" class={input} aria-label="Ngôn ngữ">{SECTION_LANGS.map((l) => <option value={l.code} selected={l.code === c.lang}>{l.label}</option>)}</select>
+          <input name="sortOrder" type="number" value={c.sortOrder} class={input} aria-label="Thứ tự" />
+          <a href={`/admin?section=${c.id}`} class="text-right text-brand hover:underline" title="Xem các bài trong mục">{c.n}</a>
+          <span class="flex gap-1 whitespace-nowrap">
+            <button name="_action" value="section-save" class="rounded-lg px-2 py-1 font-semibold text-brand hover:bg-brand-soft">Lưu</button>
+            <button name="_action" value="section-delete" class="rounded-lg px-2 py-1 text-neutral-500 hover:bg-neutral-100" onclick={`return confirm('Xoá mục này? ${c.n} bài sẽ thành chưa có mục.')`}>Xoá</button>
+          </span>
+        </form>
+      ))
+    }
+    <form method="post" class="grid min-w-[760px] grid-cols-[1fr_1fr_120px_70px_50px_auto] items-center gap-2 border-t-2 border-neutral-100 bg-neutral-50 p-2 text-sm">
+      <input name="name" required placeholder="Tên mục mới" class={input} aria-label="Tên mục mới" />
+      <input name="slug" placeholder="tự tạo theo tên" class={input} aria-label="Đường dẫn" />
+      <select name="lang" class={input} aria-label="Ngôn ngữ">{SECTION_LANGS.map((l) => <option value={l.code}>{l.label}</option>)}</select>
+      <input name="sortOrder" type="number" value={nextSecOrder} class={input} aria-label="Thứ tự" />
+      <span></span>
+      <button name="_action" value="section-save" class="rounded-lg bg-brand px-3 py-1.5 font-semibold text-white hover:bg-brand-dark">+ Thêm</button>
+    </form>
+  </div>
+
+  <h2 class="mb-2 text-lg font-bold">Danh mục (thể loại)</h2>
+  <p class="mb-3 text-sm text-neutral-600">6 danh mục có thứ tự nhỏ nhất hiện ở hàng icon trên trang chủ, còn lại nằm trong "More".</p>
+  <div class="mb-8 overflow-x-auto rounded-xl bg-white">
+    <table class="w-full text-sm">
+      <thead class="border-b text-left text-xs text-neutral-500">
+        <tr><th class="p-3">Icon</th><th class="p-3">Tên</th><th class="p-3">Đường dẫn /category/</th><th class="p-3 w-20">Thứ tự</th><th class="p-3 text-right">Truyện</th><th class="p-3"></th></tr>
+      </thead>
+      <tbody>
+        {
+          cats.map((c) => (
+            <tr class="border-t border-neutral-100">
+              <td colspan="6" class="p-0">
+                <form method="post" class="grid grid-cols-[110px_1fr_1fr_70px_50px_auto] items-center gap-2 p-2">
+                  <input type="hidden" name="id" value={c.id} />
+                  <select name="icon" class={input} aria-label="Icon">
+                    {icons.map((i) => <option value={i.name} selected={categoryIcon(c.slug, c.icon) === i.name}>{i.label}</option>)}
+                  </select>
+                  <input name="name" value={c.name} required class={input} aria-label="Tên" />
+                  <input name="slug" value={c.slug} required class={input} aria-label="Đường dẫn" />
+                  <input name="sortOrder" type="number" value={c.sortOrder} class={input} aria-label="Thứ tự" />
+                  <span class="text-right">{c.n}</span>
+                  <span class="flex items-center gap-1 whitespace-nowrap">
+                    <span class="text-brand"><Icon name={categoryIcon(c.slug, c.icon)} size={18} /></span>
+                    <button name="_action" value="save" class="rounded-lg px-2 py-1 font-semibold text-brand hover:bg-brand-soft">Lưu</button>
+                    <button name="_action" value="delete" class="rounded-lg px-2 py-1 text-neutral-500 hover:bg-neutral-100" onclick={`return confirm('Xoá danh mục "${c.name.replace(/['"\\]/g, '')}"? ${c.n} truyện sẽ thành chưa chọn thể loại.')`}>Xoá</button>
+                  </span>
+                </form>
+              </td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+    <form method="post" class="grid grid-cols-[110px_1fr_1fr_70px_50px_auto] items-center gap-2 border-t-2 border-neutral-100 bg-neutral-50 p-2">
+      <select name="icon" class={input} aria-label="Icon">{icons.map((i) => <option value={i.name}>{i.label}</option>)}</select>
+      <input name="name" required placeholder="Tên danh mục mới" class={input} aria-label="Tên danh mục mới" />
+      <input name="slug" placeholder="tự tạo theo tên" class={input} aria-label="Đường dẫn" />
+      <input name="sortOrder" type="number" value={nextOrder} class={input} aria-label="Thứ tự" />
+      <span></span>
+      <button name="_action" value="save" class="rounded-lg bg-brand px-3 py-1.5 font-semibold text-white hover:bg-brand-dark">+ Thêm</button>
+    </form>
+  </div>
+
+  <h2 class="mb-2 text-lg font-bold">Tag &amp; Hot Trends</h2>
+  <p class="mb-3 text-sm text-neutral-600">Tag được tạo khi gõ ở form truyện. Bấm vào tag để bật/tắt hiện trên thanh <b>Hot Trends</b> đầu trang (tối đa {HOT_TREND_MAX} tag, đang bật {tags.filter((t) => t.isHotTrend).length}).</p>
+  <div class="flex flex-wrap gap-2 rounded-xl bg-white p-4">
+    {
+      tags.map((t) => (
+        <form method="post">
+          <input type="hidden" name="id" value={t.id} />
+          <button name="_action" value="hot" class:list={['rounded-full px-3 py-1.5 text-sm ring-1', t.isHotTrend ? 'bg-brand text-white ring-brand' : 'bg-white ring-neutral-300 hover:ring-brand']} title={t.isHotTrend ? 'Bỏ khỏi Hot Trends' : 'Đưa lên Hot Trends'}>
+            {t.isHotTrend && '🔥 '}#{t.name} <small class="opacity-70">({t.n})</small>
+          </button>
+        </form>
+      ))
+    }
+    {tags.length === 0 && <p class="text-sm text-neutral-500">Chưa có tag nào.</p>}
+  </div>
+</AdminLayout>

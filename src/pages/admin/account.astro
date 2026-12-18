@@ -1,0 +1,77 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { createSessionToken, SESSION_COOKIE, sessionCookieOptions, verifyPassword } from '../../lib/server/auth';
+import { getUserByUsername, PASSWORD_MIN, setName, setPassword, validateName, validateNewPassword } from '../../lib/server/users';
+
+const me = Astro.locals.user!;
+let error: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('action') ?? '');
+
+  if (action === 'name') {
+    const name = String(form.get('name') ?? '').trim();
+    error = validateName(name);
+    if (!error) {
+      await setName(me.id, name);
+      return Astro.redirect('/admin/account?ok=' + encodeURIComponent('Đã đổi tên hiển thị.'), 303);
+    }
+  } else if (action === 'password') {
+    const current = String(form.get('current') ?? '');
+    const password = String(form.get('password') ?? '');
+    const full = await getUserByUsername(me.username);
+    if (!full || !(await verifyPassword(current, full.passwordHash))) error = 'Mật khẩu hiện tại không đúng.';
+    else if (current === password) error = 'Mật khẩu mới phải khác mật khẩu hiện tại.';
+    else error = validateNewPassword(password, String(form.get('confirm') ?? ''), me.username);
+    if (!error) {
+      const u = await setPassword(me.id, password);
+      // Phiên cũ (kể cả cookie hiện tại) hết hiệu lực; cấp cookie mới cho máy này.
+      if (u) Astro.cookies.set(SESSION_COOKIE, await createSessionToken(u), sessionCookieOptions);
+      return Astro.redirect('/admin/account?ok=' + encodeURIComponent('Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất.'), 303);
+    }
+  }
+}
+
+const input = 'w-full rounded-lg border border-neutral-300 px-3 py-2 focus:border-brand focus:outline-none';
+const label = 'mb-1 block text-sm font-semibold';
+const button = 'rounded-lg bg-brand px-5 py-2.5 font-semibold text-white hover:bg-brand-dark';
+---
+
+<AdminLayout title="Tài khoản của tôi" error={error}>
+  <div class="grid max-w-2xl gap-6">
+    <form method="post" class="grid gap-4 rounded-xl bg-white p-5">
+      <input type="hidden" name="action" value="name" />
+      <h2 class="text-lg font-bold">Thông tin</h2>
+      <div>
+        <span class={label}>Tên đăng nhập</span>
+        <p class="rounded-lg bg-neutral-100 px-3 py-2 text-neutral-600">{me.username}</p>
+      </div>
+      <div>
+        <label for="name" class={label}>Tên hiển thị</label>
+        <input id="name" name="name" value={me.name} required maxlength={60} class={input} />
+      </div>
+      <div><button class={button}>Lưu tên</button></div>
+    </form>
+
+    <form method="post" class="grid gap-4 rounded-xl bg-white p-5">
+      <input type="hidden" name="action" value="password" />
+      <input type="hidden" name="username" value={me.username} autocomplete="username" />
+      <h2 class="text-lg font-bold">Đổi mật khẩu</h2>
+      <div>
+        <label for="current" class={label}>Mật khẩu hiện tại</label>
+        <input id="current" name="current" type="password" required autocomplete="current-password" class={input} />
+      </div>
+      <div>
+        <label for="password" class={label}>Mật khẩu mới</label>
+        <input id="password" name="password" type="password" required minlength={PASSWORD_MIN} autocomplete="new-password" class={input} />
+        <small class="text-neutral-500">Ít nhất {PASSWORD_MIN} ký tự. Đổi xong, các thiết bị khác đang đăng nhập tài khoản này sẽ bị đăng xuất.</small>
+      </div>
+      <div>
+        <label for="confirm" class={label}>Nhập lại mật khẩu mới</label>
+        <input id="confirm" name="confirm" type="password" required minlength={PASSWORD_MIN} autocomplete="new-password" class={input} />
+      </div>
+      <div><button class={button}>Đổi mật khẩu</button></div>
+    </form>
+  </div>
+</AdminLayout>

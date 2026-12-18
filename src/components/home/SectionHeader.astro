@@ -1,0 +1,18 @@
+---
+import Icon from '../common/Icon.astro';
+
+interface Props {
+  title: string;
+  subtitle?: string;
+  href?: string;
+  /** Tiêu đề chính của trang thì dùng h1, còn lại h2. */
+  as?: 'h1' | 'h2';
+}
+const { title, subtitle, href, as: Tag = 'h2' } = Astro.props;
+---
+
+<div class="sh">
+  <Tag>{title}</Tag>
+  {subtitle && <small>{subtitle}</small>}
+  {href && <a class="more" href={href}>View More<Icon name="right" size={16} /></a>}
+</div>

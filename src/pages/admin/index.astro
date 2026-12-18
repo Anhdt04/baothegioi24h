@@ -1,0 +1,120 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import Cover from '../../components/story/Cover.astro';
+import { adminListStories, adminStats, toggleStoryFlag } from '../../lib/server/admin';
+import { formatViews } from '../../lib/format';
+import { listSections } from '../../lib/server/stories';
+
+// Bật/tắt nhanh: đăng/nháp, nổi bật, slider (POST rồi quay lại đúng trang đang xem).
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const id = Number(form.get('id'));
+  const flag = String(form.get('flag'));
+  if (id && (flag === 'isFeatured' || flag === 'inSlider' || flag === 'status')) await toggleStoryFlag(id, flag);
+  return Astro.redirect(Astro.url.pathname + Astro.url.search, 303);
+}
+
+const q = (Astro.url.searchParams.get('q') ?? '').trim();
+const status = Astro.url.searchParams.get('status') ?? '';
+const page = Math.max(1, Number(Astro.url.searchParams.get('page')) || 1);
+const sectionId = Number(Astro.url.searchParams.get('section')) || 0;
+const [{ items, total, pages }, stats, sections] = await Promise.all([adminListStories({ q, status, sectionId, page }), adminStats(), listSections()]);
+
+
+const pageHref = (p: number) => {
+  const u = new URL(Astro.url);
+  u.searchParams.set('page', String(p));
+  return u.pathname + u.search;
+};
+const btn = 'grid size-9 place-items-center rounded-lg text-lg hover:bg-neutral-100';
+---
+
+<AdminLayout title="Truyện">
+  <div class="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div class="rounded-xl bg-white p-4"><small class="text-neutral-500">Tổng số truyện</small><b class="block text-2xl">{stats.stories}</b><small class="text-neutral-500">{stats.drafts} bản nháp</small></div>
+    <div class="rounded-xl bg-white p-4"><small class="text-neutral-500">Tổng lượt xem</small><b class="block text-2xl">{formatViews(stats.views)}</b></div>
+    <div class="rounded-xl bg-white p-4"><small class="text-neutral-500">Email đăng ký</small><b class="block text-2xl">{stats.subscribers.toLocaleString('vi')}</b></div>
+    <a href="/admin/ads" class="rounded-xl bg-white p-4 hover:ring-2 hover:ring-brand"><small class="text-neutral-500">Vị trí quảng cáo bật</small><b class="block text-2xl">{stats.adsOn}/{stats.adsTotal}</b></a>
+  </div>
+
+  <div class="mb-4 flex flex-wrap items-center gap-2">
+    <form class="flex flex-1 flex-wrap gap-2">
+      <input name="q" value={q} type="search" placeholder="Tìm theo tên truyện..." class="min-w-48 flex-1 rounded-lg border border-neutral-300 bg-white px-3 py-2" />
+      <select name="section" class="max-w-56 rounded-lg border border-neutral-300 bg-white px-3 py-2" aria-label="Mục">
+        <option value="">Tất cả mục</option>
+        {sections.map((x) => <option value={x.id} selected={x.id === sectionId}>{x.name}</option>)}
+        <option value="-1" selected={sectionId === -1}>— Chưa có mục —</option>
+      </select>
+      <select name="status" class="rounded-lg border border-neutral-300 bg-white px-3 py-2" aria-label="Trạng thái">
+        <option value="">Tất cả</option>
+        <option value="published" selected={status === 'published'}>Đã đăng</option>
+        <option value="draft" selected={status === 'draft'}>Nháp</option>
+      </select>
+      <button class="rounded-lg bg-neutral-800 px-4 py-2 font-semibold text-white">Lọc</button>
+    </form>
+    <a href="/admin/stories/new" class="rounded-lg bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark">+ Thêm truyện</a>
+  </div>
+
+  <div class="overflow-x-auto rounded-xl bg-white">
+    <table class="w-full text-sm">
+      <thead class="border-b text-left text-xs text-neutral-500">
+        <tr>
+          <th class="p-3">Truyện</th><th class="p-3">Mục</th><th class="p-3">Thể loại</th><th class="p-3">Trạng thái</th><th class="p-3 text-right">Lượt xem</th>
+          <th class="p-3 text-center" title="Nổi bật">Nổi bật</th><th class="p-3 text-center" title="Slider trang chủ">Slider</th><th class="p-3"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          items.map((s) => (
+            <tr class="border-t border-neutral-100 hover:bg-neutral-50">
+              <td class="p-3">
+                <a href={`/admin/stories/${s.id}`} class="flex items-center gap-3">
+                  <span class="block h-12 w-16 shrink-0 overflow-hidden rounded-md bg-neutral-800 [&>*]:size-full [&>*]:object-cover">
+                    <Cover story={s} categorySlug={s.catSlug} />
+                  </span>
+                  <span>
+                    <b class="block hover:text-brand">{s.title}</b>
+                    <small class="text-neutral-500">{s.videoUrl && '▶ Video · '}/story/{s.slug}</small>
+                  </span>
+                </a>
+              </td>
+              <td class="p-3 text-xs">{s.secName ?? <span class="text-red-600">Chưa chọn</span>}</td>
+              <td class="p-3 whitespace-nowrap">{s.catName ?? <span class="text-neutral-400">—</span>}</td>
+              <td class="p-3">
+                <form method="post">
+                  <input type="hidden" name="id" value={s.id} />
+                  <button name="flag" value="status" title="Bấm để đổi" class:list={['rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap', s.status === 'published' ? 'bg-green-100 text-green-800' : 'bg-neutral-200 text-neutral-600']}>
+                    {s.status === 'published' ? 'Đã đăng' : 'Nháp'}
+                  </button>
+                </form>
+              </td>
+              <td class="p-3 text-right">{formatViews(s.views)}</td>
+              <td class="p-3 text-center">
+                <form method="post"><input type="hidden" name="id" value={s.id} /><button name="flag" value="isFeatured" class={btn} aria-label="Nổi bật" title={s.isFeatured ? 'Bỏ nổi bật' : 'Đánh dấu nổi bật'}>{s.isFeatured ? <span class="text-amber-500">★</span> : <span class="text-neutral-300">☆</span>}</button></form>
+              </td>
+              <td class="p-3 text-center">
+                <form method="post"><input type="hidden" name="id" value={s.id} /><button name="flag" value="inSlider" class={btn} aria-label="Slider" title={s.inSlider ? 'Gỡ khỏi slider' : 'Đưa lên slider'}>{s.inSlider ? <span class="text-brand">▶</span> : <span class="text-neutral-300">▷</span>}</button></form>
+              </td>
+              <td class="p-3 text-right whitespace-nowrap">
+                <a href={`/admin/stories/${s.id}`} class="rounded-lg px-2 py-1 font-semibold text-brand hover:bg-brand-soft">Sửa</a>
+                {s.status === 'published' && <a href={`/story/${s.slug}`} target="_blank" class="rounded-lg px-2 py-1 text-neutral-500 hover:bg-neutral-100">Xem ↗</a>}
+              </td>
+            </tr>
+          ))
+        }
+        {items.length === 0 && <tr><td colspan="8" class="p-8 text-center text-neutral-500">{q || status || sectionId ? 'Không có truyện nào khớp.' : 'Chưa có truyện nào.'}</td></tr>}
+      </tbody>
+    </table>
+  </div>
+
+  {
+    pages > 1 && (
+      <nav class="mt-4 flex flex-wrap items-center gap-1 text-sm">
+        <span class="mr-2 text-neutral-500">{total} truyện</span>
+        {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
+          <a href={pageHref(p)} class:list={['grid size-9 place-items-center rounded-lg', p === page ? 'bg-brand text-white' : 'bg-white hover:bg-neutral-200']}>{p}</a>
+        ))}
+      </nav>
+    )
+  }
+</AdminLayout>

@@ -1,0 +1,193 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import AdSlot from '../../components/ads/AdSlot.astro';
+import Cover from '../../components/story/Cover.astro';
+import StoryCard from '../../components/story/StoryCard.astro';
+import RankList from '../../components/story/RankList.astro';
+import SectionHeader from '../../components/home/SectionHeader.astro';
+import StayUpdated from '../../components/home/StayUpdated.astro';
+import Icon from '../../components/common/Icon.astro';
+import { getAdjacent, getBySlug, getStoryTags, listRelated, listTrending } from '../../lib/server/stories';
+import { mediaUrl } from '../../lib/server/storage';
+import { formatDate, formatViews, readMinutes } from '../../lib/format';
+import { ui } from '../../lib/i18n';
+import { youtubeId, youtubeStart } from '../../lib/video';
+
+const row = await getBySlug(Astro.params.slug!);
+if (!row) return Astro.rewrite('/404');
+const { story, category, section } = row;
+const t = ui(section?.lang);
+const ytId = youtubeId(story.videoUrl);
+const ytStart = ytId ? youtubeStart(story.videoUrl!) : 0;
+
+const [tags, related, popular, { prev, next }] = await Promise.all([
+  getStoryTags(story.id),
+  listRelated(story.id, story.sectionId, story.categoryId, 4),
+  listTrending(7, story.sectionId),
+  getAdjacent(story.publishedAt, story.sectionId),
+]);
+
+// Trang được cache ở CDN, nên lượt xem được đếm bằng beacon từ trình duyệt (xem script cuối trang).
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+
+// Chèn quảng cáo "giữa bài" sau đoạn văn ở khoảng giữa nội dung.
+const paras = story.contentHtml.split('</p>');
+const cut = Math.floor(paras.length / 2);
+const firstHalf = paras.length > 3 ? paras.slice(0, cut).join('</p>') + '</p>' : story.contentHtml;
+const secondHalf = paras.length > 3 ? paras.slice(cut).join('</p>') : '';
+
+const pageUrl = new URL(`/story/${story.slug}`, Astro.site).href;
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: story.title,
+  description: story.excerpt ?? undefined,
+  image: story.coverKey ? new URL(mediaUrl(story.coverKey), Astro.site).href : undefined,
+  datePublished: story.publishedAt?.toISOString(),
+  dateModified: story.updatedAt.toISOString(),
+  inLanguage: section?.lang,
+  mainEntityOfPage: pageUrl,
+};
+---
+
+<BaseLayout
+  title={story.seoTitle ?? story.title}
+  description={story.seoDescription ?? story.excerpt ?? undefined}
+  image={story.coverKey ? mediaUrl(story.coverKey) : undefined}
+  type="article"
+  lang={section?.lang}
+  section={section?.slug}
+>
+  <script slot="head" type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />
+  <div class="prog" data-prog></div>
+  <div class="w">
+    <div class="mg">
+      <article class="art" data-story-id={story.id}>
+        <nav class="crumb" aria-label="Breadcrumb">
+          <a href="/">{t.home}</a>›{section && <><a href={`/${section.slug}`}>{section.name}</a>›</>}<span>{story.title}</span>
+        </nav>
+        {category && <a class="pill" href={`/category/${category.slug}`}>{category.name}</a>}
+        <h1>{story.title}</h1>
+        <div class="meta">
+          {story.publishedAt && <span><Icon name="cal" size={16} />{formatDate(story.publishedAt)}</span>}
+          <span><Icon name="eye" size={16} />{formatViews(story.views)} {t.views}</span>
+          <span><Icon name="clock" size={16} />{readMinutes(story.contentHtml)} {t.min}</span>
+        </div>
+
+        <div class="cov">
+          {
+            ytId ? (
+              // Chỉ tải trình phát YouTube khi người đọc bấm ▶ (giữ trang nhẹ, không tốn băng thông).
+              <button type="button" class="yt" data-yt={ytId} data-yt-start={ytStart} aria-label="Play video">
+                <Cover story={story} categorySlug={category?.slug} eager />
+                <span class="play"><Icon name="play" size={26} /></span>
+              </button>
+            ) : story.videoUrl ? (
+              <a href={story.videoUrl} target="_blank" rel="noopener" aria-label="Watch video">
+                <Cover story={story} categorySlug={category?.slug} eager />
+                <span class="play"><Icon name="play" size={26} /></span>
+              </a>
+            ) : (
+              <Cover story={story} categorySlug={category?.slug} eager />
+            )
+          }
+        </div>
+
+        <div class="tools">
+          <span>{t.size}</span>
+          <button data-fs="-1" aria-label="Smaller text">A−</button>
+          <button data-fs="1" aria-label="Larger text">A+</button>
+        </div>
+
+        <AdSlot position="article_top" />
+        <div class="story-content" set:html={firstHalf} />
+        {secondHalf && <AdSlot position="article_middle" />}
+        {secondHalf && <div class="story-content cont" set:html={secondHalf} />}
+        <AdSlot position="article_bottom" />
+
+        {tags.length > 0 && <div class="tags">{tags.map((t) => <a href={`/tag/${t.slug}`}>#{t.name}</a>)}</div>}
+
+        <div class="share">
+          {t.share}
+          <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(pageUrl)}`} target="_blank" rel="noopener" style="background:#1877f2" aria-label="Share on Facebook"><Icon name="fb" size={18} /></a>
+          <a href={`mailto:?subject=${encodeURIComponent(story.title)}&body=${encodeURIComponent(pageUrl)}`} style="background:#222" aria-label="Share by email"><Icon name="mail" size={18} /></a>
+        </div>
+
+        <div class="pn">
+          {prev && <a href={`/story/${prev.slug}`}>‹ {t.prev}<b>{prev.title}</b></a>}
+          {next && <a class="nx" href={`/story/${next.slug}`}>{t.next} ›<b>{next.title}</b></a>}
+        </div>
+
+        <SectionHeader title={t.related} />
+        <div class="g4">{related.map((s) => <StoryCard story={s} />)}</div>
+      </article>
+
+      <aside>
+        <div class="side">
+          <SectionHeader title={t.popular} />
+          <RankList stories={popular.filter((s) => s.id !== story.id).slice(0, 6)} viewsLabel={t.views} />
+          <AdSlot position="sidebar" />
+          <StayUpdated />
+        </div>
+      </aside>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  // Bấm ảnh bìa có ▶ thì thay bằng trình phát YouTube (youtube-nocookie: không đặt cookie theo dõi trước khi xem).
+  document.querySelector<HTMLElement>('[data-yt]')?.addEventListener('click', (e) => {
+    const btn = e.currentTarget as HTMLElement;
+    const f = document.createElement('iframe');
+    const start = Number(btn.dataset.ytStart) || 0;
+    f.src = `https://www.youtube-nocookie.com/embed/${btn.dataset.yt}?autoplay=1&rel=0&playsinline=1${start ? `&start=${start}` : ''}`;
+    f.title = 'Video';
+    f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+    f.allowFullscreen = true;
+    f.className = 'ytf';
+    btn.replaceWith(f);
+  });
+
+  // Đếm lượt xem (1 lần / truyện / phiên), không phụ thuộc cache CDN.
+  const art = document.querySelector<HTMLElement>('[data-story-id]');
+  const id = art?.dataset.storyId;
+  if (id) {
+    const key = 'viewed-' + id;
+    let seen = false;
+    try {
+      seen = !!sessionStorage.getItem(key);
+      sessionStorage.setItem(key, '1');
+    } catch {}
+    if (!seen) navigator.sendBeacon('/api/view', id);
+  }
+
+  // Cỡ chữ (nhớ lựa chọn của người đọc).
+  const root = document.documentElement;
+  const setFs = (v: number) => root.style.setProperty('--fs', v + 'px');
+  try {
+    const saved = Number(localStorage.getItem('fs'));
+    if (saved) setFs(saved);
+  } catch {}
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-fs]')) {
+    b.addEventListener('click', () => {
+      const v = Math.min(24, Math.max(15, parseInt(getComputedStyle(root).getPropertyValue('--fs')) + Number(b.dataset.fs)));
+      setFs(v);
+      try {
+        localStorage.setItem('fs', String(v));
+      } catch {}
+    });
+  }
+
+  // Thanh tiến độ đọc.
+  const prog = document.querySelector<HTMLElement>('[data-prog]');
+  if (art && prog) {
+    addEventListener(
+      'scroll',
+      () => {
+        const r = art.getBoundingClientRect();
+        prog.style.width = Math.min(100, Math.max(0, (-r.top / (r.height - innerHeight)) * 100)) + '%';
+      },
+      { passive: true },
+    );
+  }
+</script>

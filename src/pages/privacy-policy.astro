@@ -1,0 +1,101 @@
+---
+import StaticPage from '../layouts/StaticPage.astro';
+import { getSettings } from '../lib/server/settings';
+
+// Không prerender: email liên hệ lấy từ Cài đặt. Cache CDN 1 giờ.
+const { contact_email } = await getSettings();
+// Đổi ngày này mỗi khi sửa nội dung chính sách.
+const UPDATED = 'December 16, 2026';
+const domain = Astro.site?.hostname ?? 'baothegioi24h.com';
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+---
+
+<StaticPage title="Privacy Policy" description="How BaoTheGioi24h collects, uses and protects your information, including cookies and advertising.">
+  <!--
+    Viết theo yêu cầu của AdSense (cookie, bên thứ ba, cách từ chối), GDPR và luật California.
+    Đoạn "consent message" chỉ đúng khi đã bật thông báo GDPR trong AdSense > Privacy & messaging.
+    Sửa trang này mỗi khi thêm dịch vụ bên thứ ba (Analytics, bình luận, đăng nhập...).
+  -->
+  <p><i>Last updated: {UPDATED}</i></p>
+  <p>This Privacy Policy explains what information BaoTheGioi24h ("we", "us", "our") collects when you visit {domain} (the "Site"), how we use it, who we share it with and the choices you have. By using the Site you acknowledge this policy. Please also read our <a href="/terms">Terms of Service</a>.</p>
+
+  <h2>1. Information we collect</h2>
+  <p><b>Information you give us.</b> You can read the Site without creating an account. We do not ask for your name, address or phone number. If you subscribe to email updates, we collect your email address and the date you subscribed. If you email us, we receive your email address and whatever you choose to write.</p>
+  <p><b>Information collected automatically.</b> When you visit the Site, our hosting and security provider processes technical data such as your IP address, browser type, device type, pages requested, referring page and the date and time of the request. This is needed to deliver pages, keep the Site secure and prevent abuse. We also count how many times each story is read; this count is anonymous and is not linked to you.</p>
+  <p><b>Information collected by third parties.</b> Advertising partners, video and font providers described below may collect information through cookies and similar technologies when you visit the Site.</p>
+
+  <h2>2. How we use information</h2>
+  <ul>
+    <li>to operate, maintain and secure the Site;</li>
+    <li>to send email updates to people who subscribed;</li>
+    <li>to reply to messages and copyright notices;</li>
+    <li>to understand which stories are popular and improve the Site;</li>
+    <li>to show advertising that funds the Site;</li>
+    <li>to comply with legal obligations.</li>
+  </ul>
+  <p>We do not sell your personal information, and we do not use it to make decisions that have legal or similarly significant effects on you.</p>
+
+  <h2>3. Advertising and cookies</h2>
+  <p>We use <b>Google AdSense</b> to show ads. Google, as a third-party vendor, uses cookies to serve ads on this Site.</p>
+  <ul>
+    <li>Google's use of advertising cookies enables it and its partners to serve ads to you based on your visits to this Site and/or other sites on the Internet.</li>
+    <li>You can opt out of personalised advertising in <a href="https://adssettings.google.com" rel="noopener">Google Ads Settings</a>. You can also opt out of some third-party vendors' cookies for personalised advertising at <a href="https://www.aboutads.info/choices/" rel="noopener">www.aboutads.info</a> or, in Europe, <a href="https://www.youronlinechoices.eu/" rel="noopener">www.youronlinechoices.eu</a>.</li>
+    <li>Learn how Google uses information from sites that use its services: <a href="https://policies.google.com/technologies/partner-sites" rel="noopener">policies.google.com/technologies/partner-sites</a>.</li>
+    <li>Other third-party vendors and ad networks approved by Google may also serve ads on this Site. The list of these partners is available in Google's <a href="https://support.google.com/admanager/answer/9012903" rel="noopener">ad technology providers</a> page.</li>
+  </ul>
+  <p>If you visit from the European Economic Area, the United Kingdom or Switzerland, we ask for your consent before personalised ads and related cookies are used. You can change your choice at any time using the privacy settings link shown by the consent message.</p>
+  <p>You can also block or delete cookies in your browser settings. If you do, ads may become less relevant to you, but the Site will still work.</p>
+
+  <h2>4. Other third-party services</h2>
+  <ul>
+    <li><b>Cloudflare</b> hosts the Site, stores its data and protects it from attacks. It processes technical data such as IP addresses on our behalf. See the <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Cloudflare Privacy Policy</a>.</li>
+    <li><b>YouTube</b> videos on story pages are loaded only when you click play, using YouTube's privacy-enhanced mode (youtube-nocookie.com). Once you start a video, YouTube (Google) may collect information and set cookies under the <a href="https://policies.google.com/privacy" rel="noopener">Google Privacy Policy</a>.</li>
+    <li><b>Google Fonts</b> provides the fonts used on the Site. To deliver them, Google receives your IP address and browser information. See the <a href="https://developers.google.com/fonts/faq/privacy" rel="noopener">Google Fonts privacy FAQ</a>.</li>
+    <li><b>Social media links</b> to our Facebook, YouTube or TikTok pages are plain links. Those services only receive information about you if you follow the link.</li>
+  </ul>
+
+  <h2>5. Data stored in your browser</h2>
+  <p>Besides the advertising cookies described above, the Site itself stores only the following in your browser. They are not used to identify you or to track you on other sites, and they are not shared with anyone.</p>
+  <ul>
+    <li><b>Text size</b> (local storage): if you change the text size on a story page, your choice is saved so it is kept next time. It stays until you clear your browser data.</li>
+    <li><b>View counting</b> (session storage): a small marker so that one visit to a story is counted only once. It is deleted when you close the browser tab.</li>
+  </ul>
+
+  <h2>6. Email updates</h2>
+  <p>If you subscribe, we use your email address only to send you new stories. We never sell or rent it. You can unsubscribe at any time by using the unsubscribe link in any email we send or by writing to us at the address below, and we will then delete your address from our list.</p>
+
+  <h2>7. How long we keep information</h2>
+  <ul>
+    <li>Subscriber email addresses: until you unsubscribe or ask us to delete them.</li>
+    <li>Emails you send us: for as long as needed to handle your request, and then for a reasonable period for our records.</li>
+    <li>Technical data processed by our hosting provider: for a limited period according to that provider's retention policy.</li>
+  </ul>
+
+  <h2>8. Legal bases (EEA, UK and Switzerland)</h2>
+  <p>If data protection laws such as the GDPR apply to you, we process your information on these legal bases:</p>
+  <ul>
+    <li><b>Consent</b>: for email updates and for personalised advertising cookies. You can withdraw consent at any time.</li>
+    <li><b>Legitimate interests</b>: to run, secure and improve the Site and to show non-personalised ads.</li>
+    <li><b>Legal obligation</b>: where we must keep or disclose information by law.</li>
+  </ul>
+
+  <h2>9. International transfers</h2>
+  <p>Our service providers, including Cloudflare and Google, operate worldwide. Your information may therefore be processed in countries other than the one where you live, including the United States. Where required, these providers use safeguards such as the European Commission's Standard Contractual Clauses.</p>
+
+  <h2>10. Security</h2>
+  <p>The Site is served only over an encrypted connection (HTTPS), and access to our administration area and data is restricted. No method of transmission or storage is completely secure, but we take reasonable measures to protect the information we hold.</p>
+
+  <h2>11. Your rights</h2>
+  <p>Depending on where you live, you may have the right to access the personal information we hold about you, to correct or delete it, to object to or restrict its use, to receive a copy of it, and to withdraw consent. If you live in the EEA or the UK, you also have the right to complain to your local data protection authority.</p>
+  <p><b>California residents</b>: under the CCPA/CPRA you have the right to know what personal information we collect and to request its deletion. We do not sell personal information, and we do not share it for cross-context behavioural advertising except through the advertising cookies described above, which you can control as explained in section 3. We will not discriminate against you for exercising your rights.</p>
+  <p>To exercise any of these rights, contact us at the address below. We will reply within 30 days.</p>
+
+  <h2>12. Children</h2>
+  <p>The Site is not directed at children under 13 (or under 16 in the EEA), and we do not knowingly collect personal information from them. If you believe a child has given us personal information, please contact us and we will delete it.</p>
+
+  <h2>13. Changes to this policy</h2>
+  <p>We may update this policy from time to time, for example when we add new features or services. The new version will be posted on this page with a new "Last updated" date.</p>
+
+  <h2>14. Contact</h2>
+  <p>Questions or requests about this policy or your personal information: <a href={`mailto:${contact_email}`}>{contact_email}</a>.</p>
+</StaticPage>

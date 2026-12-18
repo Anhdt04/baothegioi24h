@@ -1,0 +1,25 @@
+---
+// Trang danh sách dùng chung: danh mục, tag, tìm kiếm, mục ngôn ngữ, Trending.
+import type { StoryListItem } from '../../lib/server/stories';
+import StoryCard from './StoryCard.astro';
+import Pagination from '../common/Pagination.astro';
+import SectionHeader from '../home/SectionHeader.astro';
+
+interface Props {
+  title: string;
+  subtitle?: string;
+  items: StoryListItem[];
+  page: number;
+  pages: number;
+  empty?: string;
+}
+const { title, subtitle, items, page, pages, empty = 'No stories found.' } = Astro.props;
+---
+
+<div class="w">
+  <nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a>›<span>{title}</span></nav>
+  <SectionHeader as="h1" title={title} subtitle={subtitle} />
+  <slot />
+  {items.length ? <div class="g4">{items.map((s) => <StoryCard story={s} />)}</div> : <p class="empty">{empty}</p>}
+  <Pagination page={page} pages={pages} />
+</div>

@@ -1,0 +1,140 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import {
+  createUser,
+  deleteUser,
+  listUsers,
+  normalizeUsername,
+  PASSWORD_MIN,
+  setPassword,
+  USERNAME_RULE,
+  validateName,
+  validateNewPassword,
+  validateUsername,
+} from '../../lib/server/users';
+
+/** Quản lý tài khoản admin. Mọi tài khoản có quyền như nhau: ai đăng nhập cũng tạo / đặt lại mật khẩu / xoá được. */
+const me = Astro.locals.user!;
+let error: string | null = null;
+const draft = { username: '', name: '' };
+const back = (msg: string) => Astro.redirect('/admin/users?ok=' + encodeURIComponent(msg), 303);
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const action = String(form.get('_action') ?? '');
+  const id = Number(form.get('id'));
+  const password = String(form.get('password') ?? '');
+  const confirm = String(form.get('confirm') ?? '');
+
+  if (action === 'create') {
+    draft.username = normalizeUsername(String(form.get('username') ?? ''));
+    draft.name = String(form.get('name') ?? '').trim();
+    error = validateUsername(draft.username) ?? validateName(draft.name) ?? validateNewPassword(password, confirm, draft.username);
+    if (!error) {
+      const r = await createUser({ username: draft.username, name: draft.name, password });
+      if (r.error) error = r.error;
+      else return back(`Đã tạo tài khoản "${r.user.username}".`);
+    }
+  } else if (action === 'reset' && Number.isInteger(id)) {
+    if (id === me.id) error = 'Đổi mật khẩu của chính bạn ở trang "Tài khoản của tôi".';
+    else {
+      const target = (await listUsers()).find((u) => u.id === id);
+      error = target ? validateNewPassword(password, confirm, target.username) : 'Không tìm thấy tài khoản.';
+      if (!error && target) {
+        await setPassword(id, password);
+        return back(`Đã đặt lại mật khẩu cho "${target.username}" và đăng xuất tài khoản này khỏi mọi thiết bị.`);
+      }
+    }
+  } else if (action === 'delete' && Number.isInteger(id)) {
+    if (id === me.id) error = 'Không thể tự xoá tài khoản đang đăng nhập.';
+    else {
+      error = await deleteUser(id);
+      if (!error) return back('Đã xoá tài khoản.');
+    }
+  }
+}
+
+const list = await listUsers();
+const now = new Date();
+const dt = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
+const input = 'w-full rounded-lg border border-neutral-300 px-3 py-2 focus:border-brand focus:outline-none';
+const label = 'mb-1 block text-sm font-semibold';
+---
+
+<AdminLayout title="Tài khoản" error={error}>
+  <div class="grid max-w-4xl gap-6">
+    <div class="overflow-x-auto rounded-xl bg-white">
+      <table class="w-full text-sm">
+        <thead class="border-b text-left text-xs text-neutral-500">
+          <tr><th class="p-3">Tên đăng nhập</th><th class="p-3">Tên hiển thị</th><th class="p-3">Đăng nhập gần nhất</th><th class="p-3">Ngày tạo</th><th class="p-3"></th></tr>
+        </thead>
+        <tbody>
+          {
+            list.map((u) => (
+              <tr class="border-b align-top last:border-0">
+                <td class="p-3 font-medium">
+                  {u.username}
+                  {u.id === me.id && <span class="ml-1 rounded bg-neutral-100 px-1.5 py-0.5 text-xs text-neutral-500">bạn</span>}
+                  {u.lockedUntil && u.lockedUntil > now && <span class="ml-1 rounded bg-red-50 px-1.5 py-0.5 text-xs text-red-700">đang tạm khoá</span>}
+                </td>
+                <td class="p-3">{u.name}</td>
+                <td class="p-3 text-neutral-500">{u.lastLoginAt ? dt.format(u.lastLoginAt) : 'Chưa đăng nhập'}</td>
+                <td class="p-3 text-neutral-500">{dt.format(u.createdAt)}</td>
+                <td class="p-3 text-right">
+                  {u.id === me.id ? (
+                    <a href="/admin/account" class="rounded-lg px-2 py-1 text-brand hover:bg-neutral-100">Đổi mật khẩu</a>
+                  ) : (
+                    <div class="flex flex-wrap justify-end gap-1">
+                      <details class="text-left">
+                        <summary class="cursor-pointer list-none rounded-lg px-2 py-1 text-brand hover:bg-neutral-100">Đặt lại mật khẩu</summary>
+                        <form method="post" class="mt-2 grid w-64 gap-2">
+                          <input type="hidden" name="_action" value="reset" />
+                          <input type="hidden" name="id" value={u.id} />
+                          <input name="password" type="password" required minlength={PASSWORD_MIN} autocomplete="new-password" placeholder="Mật khẩu mới" class={input} />
+                          <input name="confirm" type="password" required minlength={PASSWORD_MIN} autocomplete="new-password" placeholder="Nhập lại" class={input} />
+                          <button class="rounded-lg bg-brand px-3 py-2 font-semibold text-white hover:bg-brand-dark">Lưu mật khẩu mới</button>
+                        </form>
+                      </details>
+                      <form method="post">
+                        <input type="hidden" name="_action" value="delete" />
+                        <input type="hidden" name="id" value={u.id} />
+                        <button class="rounded-lg px-2 py-1 text-neutral-500 hover:bg-neutral-100" onclick={`return confirm('Xoá tài khoản "${u.username}"? Người này sẽ không đăng nhập được nữa.')`}>Xoá</button>
+                      </form>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <form method="post" class="grid max-w-2xl gap-4 rounded-xl bg-white p-5">
+      <input type="hidden" name="_action" value="create" />
+      <h2 class="text-lg font-bold">Thêm tài khoản</h2>
+      <p class="text-sm text-neutral-500">Mọi tài khoản có quyền như nhau (đăng truyện, sửa cài đặt, quản lý tài khoản). Gửi tên đăng nhập và mật khẩu cho người dùng; họ nên tự đổi mật khẩu sau lần đăng nhập đầu.</p>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label for="username" class={label}>Tên đăng nhập</label>
+          <input id="username" name="username" value={draft.username} required pattern="[a-zA-Z0-9._\-]{3,32}" autocomplete="off" class={input} />
+          <small class="text-neutral-500">{USERNAME_RULE}</small>
+        </div>
+        <div>
+          <label for="name" class={label}>Tên hiển thị</label>
+          <input id="name" name="name" value={draft.name} required maxlength={60} class={input} />
+        </div>
+        <div>
+          <label for="password" class={label}>Mật khẩu</label>
+          <input id="password" name="password" type="password" required minlength={PASSWORD_MIN} autocomplete="new-password" class={input} />
+          <small class="text-neutral-500">Ít nhất {PASSWORD_MIN} ký tự.</small>
+        </div>
+        <div>
+          <label for="confirm" class={label}>Nhập lại mật khẩu</label>
+          <input id="confirm" name="confirm" type="password" required minlength={PASSWORD_MIN} autocomplete="new-password" class={input} />
+        </div>
+      </div>
+      <div><button class="rounded-lg bg-brand px-5 py-2.5 font-semibold text-white hover:bg-brand-dark">Tạo tài khoản</button></div>
+    </form>
+  </div>
+</AdminLayout>

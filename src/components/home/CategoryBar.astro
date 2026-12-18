@@ -1,0 +1,22 @@
+---
+import { categoryIcon } from '../../lib/icons';
+import Icon from '../common/Icon.astro';
+
+interface Props {
+  categories: { slug: string; name: string; icon: string | null }[];
+}
+// Hiện 6 danh mục đầu (theo sort_order trong admin), còn lại vào "More".
+const items = Astro.props.categories.slice(0, 6);
+---
+
+<nav class="cats" aria-label="Categories">
+  {
+    items.map((c) => (
+      <a href={`/category/${c.slug}`}>
+        <Icon name={categoryIcon(c.slug, c.icon)} size={26} />
+        {c.name}
+      </a>
+    ))
+  }
+  <a href="/categories"><Icon name="grid" size={26} />More</a>
+</nav>

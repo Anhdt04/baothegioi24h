@@ -1,0 +1,45 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { adminListAds, saveAds } from '../../lib/server/admin';
+import { getSettings } from '../../lib/server/settings';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const keys = form.getAll('key').map(String);
+  await saveAds(keys.map((key) => ({ key, enabled: form.get(`enabled_${key}`) === 'on', code: String(form.get(`code_${key}`) ?? '').trim() })));
+  return Astro.redirect('/admin/ads?ok=' + encodeURIComponent('Đã lưu cấu hình quảng cáo.'), 303);
+}
+
+const [ads, settings] = await Promise.all([adminListAds(), getSettings()]);
+const order = ['header', 'article_top', 'article_middle', 'article_bottom', 'sidebar'];
+ads.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+const where: Record<string, string> = {
+  header: 'Trang chủ, ngay dưới banner',
+  article_top: 'Trang truyện, trước nội dung',
+  article_middle: 'Trang truyện, giữa nội dung',
+  article_bottom: 'Trang truyện, sau nội dung',
+  sidebar: 'Cột phải trang chủ và trang truyện',
+};
+---
+
+<AdminLayout title="Quảng cáo">
+  <div class="mb-4 rounded-xl bg-white p-4 text-sm text-neutral-700">
+    <p><b>Cách dùng:</b> khi Google AdSense duyệt, điền <b>AdSense client ID</b> ở <a href="/admin/settings" class="text-brand">Cài đặt</a> ({settings.adsense_client ? <span class="text-green-700">đã có: {settings.adsense_client}</span> : <span class="text-red-700">chưa có</span>}), rồi dán mã từng đơn vị quảng cáo vào ô dưới đây và bật lên.</p>
+    <p class="mt-1 text-neutral-500">Vị trí đang tắt hoặc chưa có mã thì không hiện gì trên web.</p>
+  </div>
+  <form method="post" class="grid gap-3">
+    {
+      ads.map((a) => (
+        <div class="rounded-xl bg-white p-4">
+          <input type="hidden" name="key" value={a.key} />
+          <label class="flex items-center gap-3">
+            <input type="checkbox" name={`enabled_${a.key}`} checked={a.enabled} class="size-5 accent-brand" />
+            <span><b>{a.label}</b> <small class="text-neutral-500">· {where[a.key] ?? a.key}</small></span>
+          </label>
+          <textarea name={`code_${a.key}`} rows="3" class="mt-2 w-full rounded-lg border border-neutral-300 px-3 py-2 font-mono text-xs focus:border-brand focus:outline-none" placeholder={'<ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-…" data-ad-slot="…" data-ad-format="auto"></ins>\n<script>(adsbygoogle = window.adsbygoogle || []).push({});</script>'}>{a.code}</textarea>
+        </div>
+      ))
+    }
+    <div><button class="rounded-lg bg-brand px-5 py-2.5 font-semibold text-white hover:bg-brand-dark">Lưu cấu hình quảng cáo</button></div>
+  </form>
+</AdminLayout>

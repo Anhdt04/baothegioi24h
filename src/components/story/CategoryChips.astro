@@ -1,0 +1,22 @@
+---
+import { categoryIcon } from '../../lib/icons';
+import Icon from '../common/Icon.astro';
+
+interface Props {
+  categories: { slug: string; name: string; icon: string | null }[];
+  active?: string;
+}
+const { categories, active } = Astro.props;
+---
+
+<nav class="chips" aria-label="Categories">
+  <a href="/categories" aria-current={!active ? 'page' : undefined}>All</a>
+  {
+    categories.map((c) => (
+      <a href={`/category/${c.slug}`} aria-current={c.slug === active ? 'page' : undefined}>
+        <Icon name={categoryIcon(c.slug, c.icon)} size={16} />
+        {c.name}
+      </a>
+    ))
+  }
+</nav>

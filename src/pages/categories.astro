@@ -1,0 +1,19 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import StoryListing from '../components/story/StoryListing.astro';
+import CategoryChips from '../components/story/CategoryChips.astro';
+import { listCategories, listPage } from '../lib/server/stories';
+import { pageParam } from '../lib/format';
+
+const page = pageParam(Astro.url);
+const [categories, { items, pages, total }] = await Promise.all([listCategories(), listPage({}, page)]);
+// Trang vượt quá số trang thật thì 404 (tránh Google bò vào vô số trang rỗng).
+if (page > pages) return Astro.rewrite('/404');
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
+---
+
+<BaseLayout title="Categories" noAds={items.length === 0} description="Browse stories by category: romance, drama, fantasy, historical and more.">
+  <StoryListing title="All categories" subtitle={`${total} stories`} items={items} page={page} pages={pages}>
+    <CategoryChips categories={categories} />
+  </StoryListing>
+</BaseLayout>

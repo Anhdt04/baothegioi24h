@@ -1,0 +1,383 @@
+---
+/**
+ * Thêm truyện (/admin/stories/new) và sửa truyện (/admin/stories/123).
+ * Nội dung soạn bằng TipTap (chỉ tải ở trang này), ảnh nén WebP trên trình duyệt rồi upload lên R2.
+ */
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { deleteStory, getStoryForEdit, parseStoryForm, saveStory, type StoryInput } from '../../../lib/server/admin';
+import { listCategories, listSections } from '../../../lib/server/stories';
+import { formatDate } from '../../../lib/format';
+import { mediaUrl } from '../../../lib/server/storage';
+
+const param = Astro.params.id!;
+const isNew = param === 'new';
+const id = isNew ? null : Number(param);
+if (!isNew && !Number.isInteger(id)) return Astro.rewrite('/404');
+
+const empty: StoryInput = {
+  title: '', slug: '', excerpt: null, contentHtml: '', coverKey: null, categoryId: null, sectionId: null, tagNames: [],
+  videoUrl: null, durationSec: null, status: 'draft', isFeatured: false, inSlider: false, seoTitle: null, seoDescription: null,
+};
+
+let values: StoryInput = empty;
+let views = 0;
+let publishedAt: Date | null = null;
+let savedSlug = '';
+let error: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  if (form.get('_action') === 'delete' && id) {
+    const title = await deleteStory(id);
+    return Astro.redirect(`/admin?ok=${encodeURIComponent(title ? `Đã xoá “${title}”.` : 'Truyện không còn tồn tại.')}`, 303);
+  }
+  const { data, errors } = parseStoryForm(form);
+  if (errors.length) {
+    values = data;
+    error = errors.join(' ');
+  } else {
+    const saved = await saveStory(id, data);
+    const msg = data.status === 'published' ? (id ? 'Đã cập nhật bài viết.' : 'Đã đăng bài viết.') : 'Đã lưu bản nháp.';
+    return Astro.redirect(`/admin/stories/${saved.id}?ok=${encodeURIComponent(msg)}`, 303);
+  }
+} else if (id) {
+  const story = await getStoryForEdit(id);
+  if (!story) return Astro.rewrite('/404');
+  values = { ...story, tagNames: story.tagNames };
+  views = story.views;
+  publishedAt = story.publishedAt;
+  savedSlug = story.slug;
+}
+
+const [categories, sections] = await Promise.all([listCategories(), listSections()]);
+// Mới tạo mà chưa chọn mục: chọn sẵn mục đầu tiên (Untold Stories).
+if (isNew && !values.sectionId && Astro.request.method !== 'POST') values.sectionId = sections[0]?.id ?? null;
+const permalink = savedSlug ? new URL(`/story/${savedSlug}`, Astro.site ?? Astro.url).href : '';
+const isPublished = !isNew && values.status === 'published' && !!savedSlug;
+const dur = values.durationSec ? `${Math.floor(values.durationSec / 60)}:${String(values.durationSec % 60).padStart(2, '0')}` : '';
+const input = 'w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 focus:border-brand focus:outline-none';
+const label = 'mb-1 block text-sm font-semibold';
+const box = 'rounded-xl bg-white p-4';
+const tb = 'grid h-9 min-w-9 place-items-center rounded-md px-2 font-semibold hover:bg-white aria-pressed:bg-brand aria-pressed:text-white';
+---
+
+<AdminLayout title={isNew ? 'Thêm bài viết mới' : 'Sửa bài viết'} error={error}>
+  {!isNew && <a href="/admin/stories/new" class="-mt-3 mb-4 inline-block rounded-lg border border-brand px-3 py-1 text-sm font-semibold text-brand hover:bg-brand-soft">+ Thêm bài viết</a>}
+  <form method="post" data-story-form class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <!-- Nút mặc định khi bấm Enter trong ô nhập: giữ nguyên trạng thái (không vô tình chuyển về nháp). -->
+    <button name="status" value={isPublished ? 'published' : 'draft'} tabindex="-1" aria-hidden="true" class="absolute size-px overflow-hidden opacity-0"></button>
+    <div class="grid gap-4">
+      <div class={box}>
+        <label for="title" class={label}>Tên truyện</label>
+        <input id="title" name="title" required value={values.title} class={`${input} text-lg font-semibold`} placeholder="Ví dụ: The CEO's Contract Wife" />
+        {
+          isPublished && (
+            <p class="mt-2 text-sm text-neutral-600">
+              Đường dẫn tĩnh: <a href={permalink} target="_blank" class="break-all text-brand underline">{permalink}</a>
+            </p>
+          )
+        }
+        <div class="mt-1 flex items-center gap-1 text-sm text-neutral-500">
+          <label for="slug">{isPublished ? 'Sửa đường dẫn:' : 'Đường dẫn:'} /story/</label>
+          <input id="slug" name="slug" value={values.slug} data-auto={isNew ? '' : undefined} class="min-w-0 flex-1 rounded border border-transparent px-1 py-0.5 hover:border-neutral-300 focus:border-brand focus:outline-none" placeholder="tu-dong-theo-ten" />
+        </div>
+      </div>
+
+      <div class={box}>
+        <label for="excerpt" class={label}>Mô tả ngắn</label>
+        <textarea id="excerpt" name="excerpt" rows="2" maxlength="300" class={input} placeholder="1–2 câu, hiện trên thẻ truyện và trong kết quả Google">{values.excerpt}</textarea>
+      </div>
+
+      <div class={box}>
+        <span class={label}>Nội dung</span>
+        <div class="sticky top-0 z-10 flex flex-wrap gap-1 rounded-t-lg border border-b-0 border-neutral-300 bg-neutral-100 p-1 text-sm" data-toolbar>
+          <button type="button" class={tb} data-cmd="bold" title="Đậm (Ctrl+B)"><b>B</b></button>
+          <button type="button" class={tb} data-cmd="italic" title="Nghiêng (Ctrl+I)"><i>I</i></button>
+          <button type="button" class={tb} data-cmd="underline" title="Gạch chân (Ctrl+U)"><u>U</u></button>
+          <button type="button" class={tb} data-cmd="strike" title="Gạch ngang"><s>S</s></button>
+          <span class="mx-1 w-px bg-neutral-300"></span>
+          <button type="button" class={tb} data-cmd="h2" title="Tiêu đề lớn">H2</button>
+          <button type="button" class={tb} data-cmd="h3" title="Tiêu đề nhỏ">H3</button>
+          <button type="button" class={tb} data-cmd="blockquote" title="Trích dẫn">❝</button>
+          <button type="button" class={tb} data-cmd="bulletList" title="Danh sách">• —</button>
+          <button type="button" class={tb} data-cmd="orderedList" title="Danh sách số">1.</button>
+          <button type="button" class={tb} data-cmd="hr" title="Đường kẻ ngang">―</button>
+          <span class="mx-1 w-px bg-neutral-300"></span>
+          <button type="button" class={tb} data-cmd="link" title="Chèn link">Link</button>
+          <button type="button" class={tb} data-cmd="image" title="Chèn ảnh (tự nén WebP)">Ảnh</button>
+          <span class="mx-1 w-px bg-neutral-300"></span>
+          <button type="button" class={tb} data-cmd="undo" title="Hoàn tác (Ctrl+Z)">↶</button>
+          <button type="button" class={tb} data-cmd="redo" title="Làm lại (Ctrl+Y)">↷</button>
+          <input type="file" accept="image/*" multiple hidden data-image-input />
+        </div>
+        <div data-editor class="rounded-b-lg border border-neutral-300 bg-white px-4"></div>
+        <input type="hidden" name="contentHtml" value={values.contentHtml} />
+        <p class="mt-2 min-h-5 text-sm text-neutral-500" data-editor-msg>Mẹo: kéo thả hoặc dán ảnh thẳng vào khung soạn thảo.</p>
+      </div>
+
+      <details class={box}>
+        <summary class="cursor-pointer font-semibold">SEO (không bắt buộc)</summary>
+        <div class="mt-3 grid gap-3">
+          <div><label for="seoTitle" class={label}>Tiêu đề trên Google</label><input id="seoTitle" name="seoTitle" maxlength="70" value={values.seoTitle} class={input} placeholder="Để trống thì dùng tên truyện" /></div>
+          <div><label for="seoDescription" class={label}>Mô tả trên Google</label><textarea id="seoDescription" name="seoDescription" rows="2" maxlength="170" class={input} placeholder="Để trống thì dùng mô tả ngắn">{values.seoDescription}</textarea></div>
+        </div>
+      </details>
+    </div>
+
+    <div class="grid gap-4 xl:sticky xl:top-4">
+      <div class={box}>
+        <h2 class="mb-3 font-bold">Xuất bản</h2>
+        <label for="sectionId" class={label}>Mục (ngôn ngữ)</label>
+        <select id="sectionId" name="sectionId" class={input}>
+          <option value="">— Chưa chọn —</option>
+          {sections.map((s) => <option value={s.id} selected={s.id === values.sectionId}>{s.name}</option>)}
+        </select>
+        <dl class="mt-3 grid gap-1 text-sm text-neutral-600">
+          <div>Trạng thái: <b>{isNew ? 'Bài mới' : values.status === 'published' ? 'Đã xuất bản' : 'Bản nháp'}</b></div>
+          {publishedAt && <div>Xuất bản lúc: <b>{formatDate(publishedAt)}</b></div>}
+          {isPublished && <div>Lượt xem: <b>{views.toLocaleString('vi')}</b> · <a href={permalink} target="_blank" class="text-brand hover:underline">Xem bài viết ↗</a></div>}
+        </dl>
+        <div class="mt-4 flex items-center gap-2">
+          {
+            isPublished ? (
+              <>
+                <button name="status" value="draft" class="text-sm text-neutral-500 hover:text-brand hover:underline" data-confirm="Chuyển bài về nháp? Bài sẽ ẩn khỏi web.">Chuyển về nháp</button>
+                <button name="status" value="published" data-save-default class="ml-auto rounded-lg bg-brand px-5 py-2.5 font-semibold text-white hover:bg-brand-dark">Cập nhật</button>
+              </>
+            ) : (
+              <>
+                <button name="status" value="draft" data-save-default class="rounded-lg border border-neutral-300 px-3 py-2.5 text-sm font-semibold hover:bg-neutral-50">Lưu nháp</button>
+                <button name="status" value="published" class="ml-auto rounded-lg bg-brand px-5 py-2.5 font-semibold text-white hover:bg-brand-dark">Đăng</button>
+              </>
+            )
+          }
+        </div>
+        <p class="mt-2 text-right text-xs text-neutral-400">Ctrl+S để {isPublished ? 'cập nhật' : 'lưu nháp'}</p>
+      </div>
+
+      <div class={box}>
+        <span class={label}>Ảnh bìa</span>
+        <label class="relative grid aspect-[4/3] cursor-pointer place-items-center overflow-hidden rounded-lg border-2 border-dashed border-neutral-300 bg-neutral-50 text-center text-sm text-neutral-500 hover:border-brand">
+          <img data-cover-preview src={values.coverKey ? mediaUrl(values.coverKey) : ''} alt="" class:list={['absolute inset-0 size-full object-cover', !values.coverKey && 'hidden']} />
+          <span>Bấm để chọn ảnh<br /><small>Tự nén WebP, tối đa 1600px</small></span>
+          <input type="file" accept="image/*" class="sr-only" data-cover-input />
+        </label>
+        <input type="hidden" name="coverKey" value={values.coverKey} />
+        <div class="mt-2 flex items-center gap-2 text-sm">
+          <span class="flex-1 text-green-700" data-cover-msg></span>
+          <button type="button" class:list={['text-neutral-500 hover:text-brand', !values.coverKey && 'hidden']} data-cover-remove>Bỏ ảnh</button>
+        </div>
+      </div>
+
+      <div class={`${box} grid gap-3`}>
+        <div>
+          <label for="categoryId" class={label}>Thể loại</label>
+          <select id="categoryId" name="categoryId" class={input}>
+            <option value="">— Chưa chọn —</option>
+            {categories.map((c) => <option value={c.id} selected={c.id === values.categoryId}>{c.name}</option>)}
+          </select>
+        </div>
+        <div>
+          <label for="tags" class={label}>Tag</label>
+          <input id="tags" name="tags" value={values.tagNames.join(', ')} class={input} placeholder="Revenge, Love Story" />
+          <small class="text-neutral-500">Cách nhau dấu phẩy. Bật Hot Trends cho tag ở mục <a href="/admin/categories" class="text-brand">Danh mục &amp; Tag</a>.</small>
+        </div>
+        <div class="grid grid-cols-[1fr_90px] gap-2">
+          <div><label for="videoUrl" class={label}>Link video (không bắt buộc)</label><input id="videoUrl" name="videoUrl" type="url" value={values.videoUrl} class={input} placeholder="https://www.youtube.com/watch?v=..." /></div>
+          <div><label for="duration" class={label}>Thời lượng</label><input id="duration" name="duration" value={dur} class={input} placeholder="12:40" /></div>
+          <small class="col-span-2 text-neutral-500">Link YouTube sẽ phát ngay trong bài (bấm ▶ trên ảnh bìa). Link trang khác thì mở sang tab mới.</small>
+        </div>
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="isFeatured" checked={values.isFeatured} class="size-5 accent-brand" />Truyện nổi bật (ưu tiên đầu slider)</label>
+        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="inSlider" checked={values.inSlider} class="size-5 accent-brand" />Đưa lên slider trang chủ</label>
+      </div>
+    </div>
+  </form>
+
+  {
+    !isNew && (
+      <form method="post" class="mt-8 border-t border-neutral-300 pt-4" data-delete>
+        <input type="hidden" name="_action" value="delete" />
+        <button class="text-sm font-semibold text-red-700 hover:underline">Xoá truyện này</button>
+      </form>
+    )
+  }
+</AdminLayout>
+
+<style is:global>
+  [data-editor] .tiptap { min-height: 420px; padding-block: 16px; outline: none; --fs: 17px; }
+  [data-editor] .tiptap img { max-width: 100%; }
+  [data-editor] .tiptap img.ProseMirror-selectednode { outline: 3px solid #c8102e; }
+  [data-editor] .tiptap h3 { font-size: 1.15em; font-weight: 700; margin: 1.2em 0 .4em; }
+  [data-editor] .tiptap hr { margin: 1.5em 0; border-color: #ddd; }
+  [data-editor] .tiptap p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: #aaa; float: left; height: 0; pointer-events: none; }
+</style>
+
+<script>
+  import { Editor } from '@tiptap/core';
+  import StarterKit from '@tiptap/starter-kit';
+  import Image from '@tiptap/extension-image';
+  import { Placeholder } from '@tiptap/extensions';
+  import { compressToWebp, describe, uploadImage } from '../../../scripts/webp';
+  import { slugify } from '../../../lib/slug';
+
+  const form = document.querySelector<HTMLFormElement>('[data-story-form]')!;
+  const content = form.querySelector<HTMLInputElement>('input[name=contentHtml]')!;
+  const msg = document.querySelector<HTMLElement>('[data-editor-msg]')!;
+  let dirty = false;
+
+  // ---------- Trình soạn thảo ----------
+  const editor = new Editor({
+    element: document.querySelector<HTMLElement>('[data-editor]')!,
+    extensions: [
+      StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: false, autolink: true } }),
+      Image,
+      Placeholder.configure({ placeholder: 'Bắt đầu viết truyện ở đây…' }),
+    ],
+    content: content.value,
+    editorProps: {
+      attributes: { class: 'story-content cont' },
+      // Kéo thả / dán ảnh vào khung soạn thảo -> nén + upload.
+      handleDrop: (_view, event) => insertImages(event.dataTransfer?.files),
+      handlePaste: (_view, event) => insertImages(event.clipboardData?.files),
+    },
+    onUpdate: () => {
+      content.value = editor.isEmpty ? '' : editor.getHTML();
+      dirty = true;
+    },
+    onTransaction: () => syncToolbar(),
+  });
+
+  const commands: Record<string, () => void> = {
+    bold: () => editor.chain().focus().toggleBold().run(),
+    italic: () => editor.chain().focus().toggleItalic().run(),
+    underline: () => editor.chain().focus().toggleUnderline().run(),
+    strike: () => editor.chain().focus().toggleStrike().run(),
+    h2: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
+    h3: () => editor.chain().focus().toggleHeading({ level: 3 }).run(),
+    blockquote: () => editor.chain().focus().toggleBlockquote().run(),
+    bulletList: () => editor.chain().focus().toggleBulletList().run(),
+    orderedList: () => editor.chain().focus().toggleOrderedList().run(),
+    hr: () => editor.chain().focus().setHorizontalRule().run(),
+    undo: () => editor.chain().focus().undo().run(),
+    redo: () => editor.chain().focus().redo().run(),
+    link: () => {
+      const prev = editor.getAttributes('link').href as string | undefined;
+      const url = prompt('Địa chỉ link (để trống để bỏ link):', prev ?? 'https://');
+      if (url === null) return;
+      if (!url || url === 'https://') editor.chain().focus().unsetLink().run();
+      else editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
+    },
+    image: () => imageInput.click(),
+  };
+  const isActive: Record<string, () => boolean> = {
+    bold: () => editor.isActive('bold'),
+    italic: () => editor.isActive('italic'),
+    underline: () => editor.isActive('underline'),
+    strike: () => editor.isActive('strike'),
+    h2: () => editor.isActive('heading', { level: 2 }),
+    h3: () => editor.isActive('heading', { level: 3 }),
+    blockquote: () => editor.isActive('blockquote'),
+    bulletList: () => editor.isActive('bulletList'),
+    orderedList: () => editor.isActive('orderedList'),
+    link: () => editor.isActive('link'),
+  };
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-toolbar] [data-cmd]')];
+  function syncToolbar() {
+    for (const b of buttons) {
+      const fn = isActive[b.dataset.cmd!];
+      if (fn) b.setAttribute('aria-pressed', String(fn()));
+    }
+  }
+  for (const b of buttons) b.addEventListener('click', () => commands[b.dataset.cmd!]?.());
+
+  const imageInput = document.querySelector<HTMLInputElement>('[data-image-input]')!;
+  imageInput.addEventListener('change', () => {
+    insertImages(imageInput.files);
+    imageInput.value = '';
+  });
+
+  function insertImages(files: FileList | null | undefined) {
+    const imgs = [...(files ?? [])].filter((f) => f.type.startsWith('image/'));
+    if (!imgs.length) return false;
+    (async () => {
+      for (const f of imgs) {
+        msg.textContent = `Đang nén và tải ảnh ${f.name}…`;
+        try {
+          const c = await compressToWebp(f, 1200);
+          const { url } = await uploadImage(c, 'content');
+          editor.chain().focus().setImage({ src: url, alt: '' }).run();
+          msg.textContent = `Ảnh trong bài · ${describe(c)}`;
+        } catch (e) {
+          msg.textContent = `Lỗi ảnh ${f.name}: ${(e as Error).message}`;
+        }
+      }
+    })();
+    return true;
+  }
+
+  // ---------- Ảnh bìa ----------
+  const coverInput = document.querySelector<HTMLInputElement>('[data-cover-input]')!;
+  const coverKey = form.querySelector<HTMLInputElement>('input[name=coverKey]')!;
+  const coverImg = document.querySelector<HTMLImageElement>('[data-cover-preview]')!;
+  const coverMsg = document.querySelector<HTMLElement>('[data-cover-msg]')!;
+  const coverRemove = document.querySelector<HTMLButtonElement>('[data-cover-remove]')!;
+  coverInput.addEventListener('change', async () => {
+    const f = coverInput.files?.[0];
+    if (!f) return;
+    coverMsg.textContent = 'Đang nén và tải ảnh…';
+    try {
+      const c = await compressToWebp(f, 1600);
+      const { key, url } = await uploadImage(c, 'covers');
+      coverKey.value = key;
+      coverImg.src = url;
+      coverImg.classList.remove('hidden');
+      coverRemove.classList.remove('hidden');
+      coverMsg.textContent = describe(c);
+      dirty = true;
+    } catch (e) {
+      coverMsg.textContent = 'Lỗi: ' + (e as Error).message;
+    }
+    coverInput.value = '';
+  });
+  coverRemove.addEventListener('click', () => {
+    coverKey.value = '';
+    coverImg.classList.add('hidden');
+    coverRemove.classList.add('hidden');
+    coverMsg.textContent = '';
+    dirty = true;
+  });
+
+  // ---------- Slug tự theo tên (chỉ khi thêm mới và chưa sửa tay) ----------
+  const title = form.querySelector<HTMLInputElement>('#title')!;
+  const slug = form.querySelector<HTMLInputElement>('#slug')!;
+  if (slug.hasAttribute('data-auto')) {
+    title.addEventListener('input', () => {
+      if (slug.hasAttribute('data-auto')) slug.value = slugify(title.value);
+    });
+    slug.addEventListener('input', () => slug.removeAttribute('data-auto'));
+  }
+
+  // ---------- Ctrl+S = Cập nhật / Lưu nháp; nút có data-confirm thì hỏi lại ----------
+  addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      form.requestSubmit(form.querySelector<HTMLButtonElement>('[data-save-default]'));
+    }
+  });
+  for (const b of form.querySelectorAll<HTMLButtonElement>('[data-confirm]')) {
+    b.addEventListener('click', (e) => {
+      if (!confirm(b.dataset.confirm!)) e.preventDefault();
+    });
+  }
+
+  // ---------- Cảnh báo khi rời trang chưa lưu ----------
+  form.addEventListener('input', () => (dirty = true));
+  form.addEventListener('submit', () => (dirty = false));
+  addEventListener('beforeunload', (e) => {
+    if (dirty) e.preventDefault();
+  });
+  document.querySelector<HTMLFormElement>('[data-delete]')?.addEventListener('submit', (e) => {
+    if (!confirm('Xoá truyện này? Không khôi phục được.')) e.preventDefault();
+    else dirty = false;
+  });
+</script>

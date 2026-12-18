@@ -1,0 +1,28 @@
+---
+import type { StoryListItem } from '../../lib/server/stories';
+import { formatViews } from '../../lib/format';
+import Cover from './Cover.astro';
+
+interface Props {
+  stories: StoryListItem[];
+  viewsLabel?: string;
+}
+const { stories, viewsLabel = 'views' } = Astro.props;
+---
+
+<ol class="rank">
+  {
+    stories.map((s, i) => (
+      <li>
+        <a href={`/story/${s.slug}`}>
+          <i>{i + 1}</i>
+          <span class="th"><Cover story={s} categorySlug={s.catSlug} /></span>
+          <span>
+            <b>{s.title}</b>
+            <small>{s.catName ? `${s.catName} · ` : ''}{formatViews(s.views)} {viewsLabel}</small>
+          </span>
+        </a>
+      </li>
+    ))
+  }
+</ol>

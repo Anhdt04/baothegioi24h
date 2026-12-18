@@ -1,0 +1,24 @@
+---
+import type { StoryListItem } from '../../lib/server/stories';
+import { formatViews } from '../../lib/format';
+import Cover from './Cover.astro';
+import Icon from '../common/Icon.astro';
+
+interface Props {
+  story: StoryListItem;
+}
+const { story } = Astro.props;
+---
+
+<a class="card" href={`/story/${story.slug}`}>
+  <div class="im">
+    <Cover story={story} categorySlug={story.catSlug} />
+    {story.catName && <span class="tag">{story.catName}</span>}
+    {story.videoUrl && <span class="play"><Icon name="play" size={22} /></span>}
+    <span class="vw"><Icon name="eye" size={14} />{formatViews(story.views)}</span>
+  </div>
+  <div class="bd">
+    <h3>{story.title}</h3>
+    {story.excerpt && <p>{story.excerpt}</p>}
+  </div>
+</a>

@@ -1,0 +1,34 @@
+---
+import Icon from './Icon.astro';
+
+interface Props {
+  page: number;
+  pages: number;
+}
+const { page, pages } = Astro.props;
+
+// Giữ nguyên các tham số khác trên URL (vd ?q=), chỉ đổi ?page=.
+const href = (p: number) => {
+  const u = new URL(Astro.url);
+  if (p <= 1) u.searchParams.delete('page');
+  else u.searchParams.set('page', String(p));
+  return u.pathname + u.search;
+};
+// Hiện tối đa: 1 … (page-1) page (page+1) … last
+const nums = [...new Set([1, page - 1, page, page + 1, pages])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
+---
+
+{
+  pages > 1 && (
+    <nav class="pg" aria-label="Pagination">
+      {page > 1 ? <a href={href(page - 1)} aria-label="Previous page"><Icon name="left" size={18} /></a> : <span><Icon name="left" size={18} /></span>}
+      {nums.map((n, i) => (
+        <>
+          {i > 0 && n - nums[i - 1] > 1 && <span>…</span>}
+          <a href={href(n)} aria-current={n === page ? 'page' : undefined}>{n}</a>
+        </>
+      ))}
+      {page < pages ? <a href={href(page + 1)} aria-label="Next page"><Icon name="right" size={18} /></a> : <span><Icon name="right" size={18} /></span>}
+    </nav>
+  )
+}

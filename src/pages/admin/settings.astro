@@ -1,0 +1,42 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getSettings, saveSettings, SETTING_FIELDS, type Settings } from '../../lib/server/settings';
+import { mediaUsage, MEDIA_LIMIT_BYTES } from '../../lib/server/storage';
+
+let error: string | null = null;
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const values = Object.fromEntries(SETTING_FIELDS.map((f) => [f.key, String(form.get(f.key) ?? '').trim()])) as Settings;
+  if (values.adsense_client && !/^ca-pub-\d{10,20}$/.test(values.adsense_client)) error = 'AdSense client ID có dạng ca-pub-1234567890123456.';
+  else if (['facebook_url', 'youtube_url', 'tiktok_url'].some((k) => values[k as keyof Settings] && !/^https?:\/\//.test(values[k as keyof Settings]))) error = 'Link mạng xã hội phải bắt đầu bằng https://';
+  else {
+    await saveSettings(values);
+    return Astro.redirect('/admin/settings?ok=' + encodeURIComponent('Đã lưu cài đặt.'), 303);
+  }
+}
+const settings = await getSettings();
+const usedBytes = await mediaUsage();
+const usedPct = Math.min(100, (usedBytes / MEDIA_LIMIT_BYTES) * 100);
+const gb = (n: number) => (n / 1024 ** 3).toLocaleString('vi', { maximumFractionDigits: 2 });
+---
+
+<AdminLayout title="Cài đặt" error={error}>
+  <form method="post" class="grid max-w-2xl gap-4 rounded-xl bg-white p-5">
+    {
+      SETTING_FIELDS.map((f) => (
+        <div>
+          <label for={f.key} class="mb-1 block text-sm font-semibold">{f.label}</label>
+          <input id={f.key} name={f.key} value={settings[f.key]} placeholder={f.placeholder} class="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:border-brand focus:outline-none" />
+          {f.hint && <small class="text-neutral-500">{f.hint}</small>}
+        </div>
+      ))
+    }
+    <div><button class="rounded-lg bg-brand px-5 py-2.5 font-semibold text-white hover:bg-brand-dark">Lưu cài đặt</button></div>
+  </form>
+  <div class="mt-4 max-w-2xl rounded-xl bg-white p-5">
+    <div class="mb-2 flex justify-between text-sm"><b>Dung lượng kho ảnh</b><span>{gb(usedBytes)} / {gb(MEDIA_LIMIT_BYTES)} GB</span></div>
+    <div class="h-2 overflow-hidden rounded-full bg-neutral-200"><div class:list={['h-full', usedPct >= 90 ? 'bg-red-600' : 'bg-brand']} style={`width:${usedPct}%`}></div></div>
+    <small class="text-neutral-500">Đầy thì không upload thêm được ảnh (chặn trước mức miễn phí 10 GB của Cloudflare R2).</small>
+  </div>
+  <p class="mt-4 max-w-2xl text-sm text-neutral-500">Đổi mật khẩu ở <a href="/admin/account" class="text-brand underline">Tài khoản của tôi</a>; thêm / xoá người quản trị ở <a href="/admin/users" class="text-brand underline">Tài khoản</a>.</p>
+</AdminLayout>

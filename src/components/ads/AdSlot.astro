@@ -1,0 +1,68 @@
+---
+// Vị trí đặt quảng cáo AdSense. Mã + bật/tắt lấy từ bảng ad_slots (sửa trong admin).
+// Giữ sẵn chiều cao tối thiểu để tránh nhảy layout (CLS) khi quảng cáo tải.
+// Xem thử bố cục: thêm ?ads=preview vào URL → mọi vị trí hiện khung giả (kể cả vị trí đề xuất chưa có trong admin).
+import { getAdSlot, type AdSlotKey } from '../../lib/server/ads';
+
+/** Vị trí đề xuất: chỉ hiện ở chế độ xem thử, chưa có trong admin. */
+type ProposedKey = 'rail_left' | 'rail_right' | 'infeed';
+
+interface Props {
+  position: AdSlotKey | ProposedKey;
+}
+const { position } = Astro.props;
+
+const PREVIEW: Record<AdSlotKey | ProposedKey, { label: string; size: string; proposed?: boolean }> = {
+  header: { label: 'Dưới header', size: '728×90 · mobile 320×100' },
+  article_top: { label: 'Đầu bài', size: '336×280 / responsive' },
+  article_middle: { label: 'Giữa bài', size: 'In-article responsive' },
+  article_bottom: { label: 'Cuối bài', size: '336×280 / responsive' },
+  sidebar: { label: 'Sidebar (phải)', size: '300×600 · mobile: xuống dưới bài' },
+  rail_left: { label: 'Cột trái (đề xuất)', size: '160×600 · chỉ màn ≥1600px', proposed: true },
+  rail_right: { label: 'Cột phải (đề xuất)', size: '160×600 · chỉ màn ≥1600px', proposed: true },
+  infeed: { label: 'Xen giữa danh sách (đề xuất)', size: 'In-feed responsive', proposed: true },
+};
+const preview = Astro.url.searchParams.get('ads') === 'preview';
+const p = PREVIEW[position];
+
+let ad: Awaited<ReturnType<typeof getAdSlot>> | null = null;
+if (!preview && !p.proposed) {
+  try {
+    ad = await getAdSlot(position as AdSlotKey);
+  } catch {}
+}
+const live = ad?.enabled && ad.code;
+---
+
+{
+  preview ? (
+    <div class:list={['ad', 'ad-preview', `ad-${position}`, { proposed: p.proposed }]} data-ad-slot={position}>
+      <b>QUẢNG CÁO · {p.label}</b>
+      <small>{p.size}</small>
+    </div>
+  ) : (
+    live && <div class="ad" data-ad-slot={position} set:html={ad!.code} />
+  )
+}
+
+<style>
+  .ad-preview {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    background: repeating-linear-gradient(45deg, #fff4d6, #fff4d6 10px, #ffeab0 10px, #ffeab0 20px);
+    border: 2px dashed #e0a800; border-radius: 8px; color: #7a5a00; text-align: center; padding: 8px;
+    font-size: 13px;
+  }
+  .ad-preview.proposed { background: repeating-linear-gradient(45deg, #e8f4ff, #e8f4ff 10px, #d3e9ff 10px, #d3e9ff 20px); border-color: #3b8be0; color: #1d4f85; }
+  .ad-preview small { opacity: .8 }
+  .ad-header { min-height: 90px; max-width: 728px; margin-inline: auto }
+  .ad-article_top, .ad-article_bottom { min-height: 280px }
+  .ad-article_middle, .ad-infeed { min-height: 250px }
+  .ad-sidebar { min-height: 600px }
+  @media (max-width: 980px) { .ad-sidebar { min-height: 250px } .ad-header { min-height: 100px } }
+  .ad-rail_left, .ad-rail_right {
+    position: fixed; top: 120px; width: 160px; height: 600px; margin: 0; z-index: 5;
+  }
+  .ad-rail_left { left: calc(50% - 620px - 160px - 24px) }
+  .ad-rail_right { right: calc(50% - 620px - 160px - 24px) }
+  @media (max-width: 1599px) { .ad-rail_left, .ad-rail_right { display: none } }
+</style>

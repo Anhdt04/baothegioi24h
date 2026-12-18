@@ -1,0 +1,4 @@
+# Copy thành .dev.vars (không commit), rồi chạy: pnpm hash-password "mat-khau-khoi-tao" để lấy giá trị thật.
+# ADMIN_PASSWORD_HASH chỉ dùng để tạo tài khoản admin đầu tiên (lần đầu vào /admin).
+ADMIN_PASSWORD_HASH=
+SESSION_SECRET=

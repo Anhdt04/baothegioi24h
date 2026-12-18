@@ -1,0 +1,61 @@
+---
+import { getSettings } from '../../lib/server/settings';
+import { listSections } from '../../lib/server/stories';
+
+const settings = await getSettings();
+let sections: { slug: string; name: string }[] = [];
+try {
+  sections = await listSections();
+} catch {}
+const social = [
+  { label: 'Facebook', href: settings.facebook_url },
+  { label: 'YouTube', href: settings.youtube_url },
+  { label: 'TikTok', href: settings.tiktok_url },
+].filter((x) => x.href);
+
+const year = new Date().getFullYear();
+---
+
+<footer class="ft">
+  <div class="w">
+    <div>
+      <a href="/" class="logo">
+        <img class="mk" src="/logo.webp" width="95" height="56" alt="" />
+        <span><b>BaoTheGioi24h</b><small>Read · Watch · Feel</small></span>
+      </a>
+      <p>Short stories in many languages, every day: romance, family drama, rebirth, fantasy and more.</p>
+    </div>
+    <div>
+      <h4>Explore</h4>
+      <ul>
+        {sections.map((s) => <li><a href={`/${s.slug}`}>{s.name}</a></li>)}
+        <li><a href="/trending">Trending Now</a></li>
+        <li><a href="/categories">Categories</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Information</h4>
+      <ul>
+        <li><a href="/about">About Us</a></li>
+        <li><a href="/contact">Contact</a></li>
+        <li><a href="/privacy-policy">Privacy Policy</a></li>
+        <li><a href="/terms">Terms of Service</a></li>
+        <li><a href="/sitemap.xml">Sitemap</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>{social.length ? 'Follow us' : 'Contact'}</h4>
+      <ul>
+        {social.map((x) => <li><a href={x.href} target="_blank" rel="noopener">{x.label}</a></li>)}
+        <li><a href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a></li>
+      </ul>
+    </div>
+    <div class="cp">
+      <span>© {year} BaoTheGioi24h. All rights reserved.</span>
+      <nav class="lg" aria-label="Legal">
+        <a href="/terms">Terms of Service</a>
+        <a href="/privacy-policy">Privacy Policy</a>
+      </nav>
+    </div>
+  </div>
+</footer>

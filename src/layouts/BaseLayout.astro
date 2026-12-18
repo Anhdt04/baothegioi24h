@@ -1,0 +1,72 @@
+---
+import '../styles/global.css';
+import Header from '../components/layout/Header.astro';
+import Footer from '../components/layout/Footer.astro';
+import AdSlot from '../components/ads/AdSlot.astro';
+import { SITE_NAME } from '../lib/format';
+import { getSettings } from '../lib/server/settings';
+
+interface Props {
+  title: string;
+  description?: string;
+  image?: string; // ảnh Open Graph (ảnh bìa truyện)
+  type?: 'website' | 'article';
+  noindex?: boolean;
+  /** Mã ngôn ngữ của nội dung (de, fr, ja...) cho <html lang>, giúp Google và AdSense nhận đúng ngôn ngữ. */
+  lang?: string;
+  /** Slug mục đang xem, để tô sáng trên menu. */
+  section?: string | null;
+  /**
+   * Không tải AdSense trên trang này. Chính sách Google cấm quảng cáo trên trang không có nội dung
+   * (trang lỗi 404, danh sách rỗng, tìm kiếm không có kết quả).
+   */
+  noAds?: boolean;
+}
+
+const { title, description = 'Read · Watch · Feel – new stories in many languages every day.', image, type = 'website', noindex, lang = 'en', section, noAds = false } = Astro.props;
+const fullTitle = title === SITE_NAME ? title : `${title} | ${SITE_NAME}`;
+const canonical = new URL(Astro.url.pathname + Astro.url.search, Astro.site);
+const { adsense_client } = await getSettings();
+const OG_LOCALE: Record<string, string> = { en: 'en_US', de: 'de_DE', fr: 'fr_FR', es: 'es_ES', ja: 'ja_JP', 'zh-Hant': 'zh_TW' };
+const ogImage = image ? new URL(image, Astro.site).href : undefined;
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex, follow" />}
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,700;1,700&display=swap" rel="stylesheet" />
+
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:type" content={type} />
+    <meta property="og:locale" content={OG_LOCALE[lang] ?? 'en_US'} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    <meta name="twitter:card" content="summary_large_image" />
+
+    {adsense_client && <meta name="google-adsense-account" content={adsense_client} />}
+    {adsense_client && !noAds && <script is:inline async src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsense_client}`} crossorigin="anonymous"></script>}
+    <slot name="head" />
+  </head>
+  <body>
+    <Header currentSection={section} />
+    <main>
+      <slot />
+    </main>
+    <AdSlot position="rail_left" />
+    <AdSlot position="rail_right" />
+    <Footer />
+  </body>
+</html>

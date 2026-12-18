@@ -1,0 +1,78 @@
+---
+// Header theo mẫu StoryVerse: thanh Hot Trends + logo + menu đỏ + tìm kiếm. Không có nút vào admin: quản trị vào thẳng /admin.
+import { listHotTags, listSections } from '../../lib/server/stories';
+import { HOT_TREND_MAX } from '../../lib/server/admin';
+import { getSettings } from '../../lib/server/settings';
+import Icon from '../common/Icon.astro';
+
+// Hashtag Hot Trends lấy từ bảng tags (is_hot_trend). Trang prerender không có DB lúc build -> để trống.
+let hotTags: { slug: string; name: string }[] = [];
+let sections: { slug: string; name: string }[] = [];
+try {
+  [hotTags, sections] = await Promise.all([listHotTags(HOT_TREND_MAX), listSections()]);
+} catch {}
+
+const settings = await getSettings();
+// Menu chính = Home + các mục theo ngôn ngữ (sửa ở Admin → Danh mục & Tag).
+const menu = [{ href: '/', label: 'Home' }, ...sections.map((s) => ({ href: `/${s.slug}`, label: s.name }))];
+const path = Astro.url.pathname;
+interface Props {
+  /** Mục đang xem (trang truyện tô sáng mục của truyện). */
+  currentSection?: string | null;
+}
+const current = Astro.props.currentSection;
+const isOn = (href: string) => (href === '/' ? path === '/' : path === href || href === `/${current}`);
+const q = Astro.url.searchParams.get('q') ?? '';
+---
+
+<div class="top">
+  <div class="w">
+    {
+      hotTags.length > 0 && (
+        <>
+          <b><Icon name="flame" size={16} />Hot Trends:</b>
+          <span class="ht">{hotTags.map((t) => <a href={`/tag/${t.slug}`}>#{t.name}</a>)}</span>
+        </>
+      )
+    }
+    <span class="rt">
+      <a href="/about">About</a>|<a href="/contact">Contact</a>|<a href="/sitemap.xml">Sitemap</a>
+      {
+        (settings.facebook_url || settings.youtube_url) && (
+          <span class="so">
+            {settings.facebook_url && <a href={settings.facebook_url} target="_blank" rel="noopener" style="background:#1877f2" aria-label="Facebook"><Icon name="fb" size={14} /></a>}
+            {settings.youtube_url && <a href={settings.youtube_url} target="_blank" rel="noopener" style="background:#ff0000" aria-label="YouTube"><Icon name="yt" size={14} /></a>}
+          </span>
+        )
+      }
+    </span>
+  </div>
+</div>
+
+<header class="hd">
+  <div class="w">
+    <a href="/" class="logo">
+      <img class="mk" src="/logo.webp" width="95" height="56" alt="" />
+      <span><b>BaoTheGioi24h</b><small>Read · Watch · Feel</small></span>
+    </a>
+    <form class="sr" action="/search" role="search">
+      <input name="q" type="search" value={q} placeholder="Search stories..." aria-label="Search stories" />
+      <button aria-label="Search"><Icon name="search" size={18} /></button>
+    </form>
+    <button class="burger" aria-label="Menu" aria-controls="main-nav" aria-expanded="false" data-burger><Icon name="menu" /></button>
+  </div>
+  <nav class="mn" id="main-nav" aria-label="Main">
+    <div class="w">
+      {menu.map((m) => <a href={m.href} aria-current={isOn(m.href) ? 'page' : undefined}>{m.label}</a>)}
+    </div>
+  </nav>
+</header>
+
+<script>
+  const btn = document.querySelector<HTMLButtonElement>('[data-burger]');
+  const nav = document.getElementById('main-nav');
+  btn?.addEventListener('click', () => {
+    const open = nav!.classList.toggle('open');
+    btn.setAttribute('aria-expanded', String(open));
+  });
+</script>

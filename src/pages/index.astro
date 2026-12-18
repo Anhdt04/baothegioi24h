@@ -1,0 +1,57 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import HeroSlider from '../components/home/HeroSlider.astro';
+import CategoryBar from '../components/home/CategoryBar.astro';
+import SectionHeader from '../components/home/SectionHeader.astro';
+import StayUpdated from '../components/home/StayUpdated.astro';
+import StoryCard from '../components/story/StoryCard.astro';
+import RankList from '../components/story/RankList.astro';
+import AdSlot from '../components/ads/AdSlot.astro';
+import { listBySection, listCategories, listSections, listSlider, listTrending } from '../lib/server/stories';
+
+const [slider, trending, categories, sections] = await Promise.all([
+  listSlider(),
+  listTrending(8),
+  listCategories(),
+  listSections(),
+]);
+// Mỗi mục ngôn ngữ một khối (4 truyện mới nhất). Mục chưa có truyện thì ẩn.
+const blocks = (await Promise.all(sections.map(async (s) => ({ section: s, items: await listBySection(s.id, 4) })))).filter((b) => b.items.length);
+
+// Cache ở CDN 60s: giảm số request vào Worker/D1 (quan trọng với giới hạn gói free).
+Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+---
+
+<BaseLayout title="BaoTheGioi24h" description="Discover incredible stories – Read · Watch · Feel the emotion.">
+  <div class="w">
+    <HeroSlider slides={slider} />
+    <AdSlot position="header" />
+    <CategoryBar categories={categories} />
+
+    <div class="mg">
+      <div>
+        {blocks.length === 0 && <p class="empty">No stories yet. Please check back soon.</p>}
+        {
+          blocks.map(({ section, items }, i) => (
+            <>
+              <section lang={section.lang}>
+                <SectionHeader title={section.name} href={`/${section.slug}`} />
+                <div class="g4">{items.map((s) => <StoryCard story={s} />)}</div>
+              </section>
+              {i % 2 === 1 && i < blocks.length - 1 && <AdSlot position="infeed" />}
+            </>
+          ))
+        }
+      </div>
+
+      <aside>
+        <div class="side">
+          <SectionHeader title="Trending Now" subtitle="Most popular this week" href="/trending" />
+          <RankList stories={trending} />
+          <StayUpdated />
+          <AdSlot position="sidebar" />
+        </div>
+      </aside>
+    </div>
+  </div>
+</BaseLayout>

@@ -8,7 +8,7 @@ import SectionHeader from '../../components/home/SectionHeader.astro';
 import StayUpdated from '../../components/home/StayUpdated.astro';
 import Icon from '../../components/common/Icon.astro';
 import { getAdjacent, getBySlug, getStoryTags, listRelated, listTrending } from '../../lib/server/stories';
-import { mediaUrl } from '../../lib/server/storage';
+import { mediaUrl, shareImageKey } from '../../lib/server/storage';
 import { formatDate, formatViews, readMinutes } from '../../lib/format';
 import { ui } from '../../lib/i18n';
 import { youtubeId, youtubeStart } from '../../lib/video';
@@ -36,6 +36,10 @@ const cut = Math.floor(paras.length / 2);
 const firstHalf = paras.length > 3 ? paras.slice(0, cut).join('</p>') + '</p>' : story.contentHtml;
 const secondHalf = paras.length > 3 ? paras.slice(cut).join('</p>') : '';
 
+// Ảnh khi chia sẻ link (Zalo, Messenger, Facebook): bản JPEG của ảnh bìa -> ảnh đầu tiên trong bài -> logo (mặc định của layout).
+const firstImg = story.contentHtml.match(/<img[^>]+src="([^"]+)"/)?.[1];
+const shareImage = story.coverKey ? mediaUrl(shareImageKey(story.coverKey)) : firstImg;
+
 const pageUrl = new URL(`/story/${story.slug}`, Astro.site).href;
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -53,7 +57,7 @@ const jsonLd = {
 <BaseLayout
   title={story.seoTitle ?? story.title}
   description={story.seoDescription ?? story.excerpt ?? undefined}
-  image={story.coverKey ? mediaUrl(story.coverKey) : undefined}
+  image={shareImage}
   type="article"
   lang={section?.lang}
   section={section?.slug}

@@ -40,6 +40,30 @@ export async function uploadImage(c: Compressed, folder: 'covers' | 'content') {
   return json as { key: string; url: string };
 }
 
+/**
+ * Bản JPEG của ảnh bìa, dùng làm ảnh xem trước khi chia sẻ link (og:image).
+ * Zalo / Messenger không chắc đọc được WebP, nên lưu thêm một bản JPEG cạnh ảnh bìa.
+ */
+export async function uploadShareImage(file: File, coverKey: string, maxSide = 1200) {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#fff'; // ảnh PNG trong suốt -> nền trắng thay vì đen
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close();
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.85));
+  if (!blob) throw new Error('Không tạo được ảnh chia sẻ');
+  const fd = new FormData();
+  fd.append('file', new File([blob], 'share.jpg', { type: 'image/jpeg' }));
+  fd.append('shareOf', coverKey);
+  const res = await fetch('/api/admin/upload', { method: 'POST', body: fd });
+  if (!res.ok) throw new Error(`Upload ảnh chia sẻ lỗi (${res.status})`);
+}
+
 export const formatBytes = (n: number) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 
 export const describe = (c: Compressed) =>

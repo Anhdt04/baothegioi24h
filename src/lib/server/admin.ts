@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, ne, or, sql, type SQL } from 'drizzle-orm';
 import { adSlots, categories, sections, stories, storyTags, tags } from '../../db/schema';
 import { slugify } from '../slug';
 import { getDb } from './db';
-import { storage } from './storage';
+import { shareImageKey, storage } from './storage';
 
 /** Truy vấn + ghi dữ liệu cho trang quản trị. Chỉ gọi từ /admin/* và /api/admin/* (đã qua middleware). */
 
@@ -142,7 +142,10 @@ async function deleteMediaIfUnused(keys: Iterable<string | null>) {
       // instr thay vì LIKE: D1 giới hạn mẫu LIKE 50 byte, key ảnh dài hơn
       .where(or(eq(stories.coverKey, key), sql`instr(${stories.contentHtml}, ${`/media/${key}`}) > 0`))
       .limit(1);
-    if (!used) await storage.delete(key);
+    if (!used) {
+      await storage.delete(key);
+      if (key.startsWith('covers/')) await storage.delete(shareImageKey(key)); // bản JPEG chia sẻ (nếu có)
+    }
   }
 }
 

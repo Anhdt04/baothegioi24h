@@ -65,6 +65,13 @@ export const storage = {
   },
 };
 
+/**
+ * Key bản JPEG dùng khi chia sẻ link (og:image) của một ảnh bìa: `covers/.../abc.webp` -> `covers/.../abc.webp.og.jpg`.
+ * Bìa upload trước khi có tính năng này không có bản JPEG: route /media tự trả ảnh bìa gốc.
+ */
+export const SHARE_SUFFIX = '.og.jpg';
+export const shareImageKey = (coverKey: string) => coverKey + SHARE_SUFFIX;
+
 /** URL công khai của ảnh (được phục vụ qua route /media/[...key]). */
 export function mediaUrl(key: string | null | undefined) {
   return key ? `/media/${key}` : '/placeholder-cover.svg';

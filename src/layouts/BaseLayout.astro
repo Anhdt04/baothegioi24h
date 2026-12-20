@@ -28,7 +28,10 @@ const fullTitle = title === SITE_NAME ? title : `${title} | ${SITE_NAME}`;
 const canonical = new URL(Astro.url.pathname + Astro.url.search, Astro.site);
 const { adsense_client } = await getSettings();
 const OG_LOCALE: Record<string, string> = { en: 'en_US', de: 'de_DE', fr: 'fr_FR', es: 'es_ES', ja: 'ja_JP', 'zh-Hant': 'zh_TW' };
-const ogImage = image ? new URL(image, Astro.site).href : undefined;
+// Trang không có ảnh riêng (trang chủ, danh mục, truyện chưa có bìa) dùng ảnh chia sẻ mặc định,
+// để link dán vào Zalo / Messenger / Facebook luôn có ảnh xem trước.
+const DEFAULT_OG = '/og-image.jpg';
+const ogImage = new URL(image || DEFAULT_OG, Astro.site ?? Astro.url).href;
 ---
 
 <!doctype html>
@@ -53,8 +56,19 @@ const ogImage = image ? new URL(image, Astro.site).href : undefined;
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    {ogImage && <meta property="og:image" content={ogImage} />}
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:alt" content={fullTitle} />
+    {
+      !image && (
+        <>
+          <meta property="og:image:type" content="image/jpeg" />
+          <meta property="og:image:width" content="1200" />
+          <meta property="og:image:height" content="630" />
+        </>
+      )
+    }
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={ogImage} />
 
     {adsense_client && <meta name="google-adsense-account" content={adsense_client} />}
     {adsense_client && !noAds && <script is:inline async src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsense_client}`} crossorigin="anonymous"></script>}

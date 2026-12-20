@@ -62,8 +62,24 @@ const tb = 'grid h-9 min-w-9 place-items-center rounded-md px-2 font-semibold ho
 ---
 
 <AdminLayout title={isNew ? 'Thêm bài viết mới' : 'Sửa bài viết'} error={error}>
-  {!isNew && <a href="/admin/stories/new" class="-mt-3 mb-4 inline-block rounded-lg border border-brand px-3 py-1 text-sm font-semibold text-brand hover:bg-brand-soft">+ Thêm bài viết</a>}
-  <form method="post" data-story-form class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+  <!-- Nút nằm ngoài <form> (trên header ghim) nên gắn vào form bằng thuộc tính form="story-form". -->
+  <div slot="actions" class="flex items-center gap-2">
+    {!isNew && <a href="/admin/stories/new" class="mr-2 hidden text-sm font-semibold text-brand hover:underline sm:inline">+ Thêm bài viết</a>}
+    {
+      isPublished ? (
+        <>
+          <button form="story-form" name="status" value="draft" class="px-2 text-sm text-neutral-500 hover:text-brand hover:underline" data-confirm="Chuyển bài về nháp? Bài sẽ ẩn khỏi web.">Chuyển về nháp</button>
+          <button form="story-form" name="status" value="published" data-save-default title="Ctrl+S" class="rounded-lg bg-brand px-5 py-2.5 font-semibold text-white hover:bg-brand-dark">Cập nhật</button>
+        </>
+      ) : (
+        <>
+          <button form="story-form" name="status" value="draft" data-save-default title="Ctrl+S" class="rounded-lg border border-neutral-300 bg-white px-4 py-2.5 text-sm font-semibold hover:bg-neutral-50">Lưu nháp</button>
+          <button form="story-form" name="status" value="published" class="rounded-lg bg-brand px-5 py-2.5 font-semibold text-white hover:bg-brand-dark">Đăng</button>
+        </>
+      )
+    }
+  </div>
+  <form method="post" id="story-form" data-story-form class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
     <!-- Nút mặc định khi bấm Enter trong ô nhập: giữ nguyên trạng thái (không vô tình chuyển về nháp). -->
     <button name="status" value={isPublished ? 'published' : 'draft'} tabindex="-1" aria-hidden="true" class="absolute size-px overflow-hidden opacity-0"></button>
     <div class="grid gap-4">
@@ -84,13 +100,8 @@ const tb = 'grid h-9 min-w-9 place-items-center rounded-md px-2 font-semibold ho
       </div>
 
       <div class={box}>
-        <label for="excerpt" class={label}>Mô tả ngắn</label>
-        <textarea id="excerpt" name="excerpt" rows="2" maxlength="300" class={input} placeholder="1–2 câu, hiện trên thẻ truyện và trong kết quả Google">{values.excerpt}</textarea>
-      </div>
-
-      <div class={box}>
         <span class={label}>Nội dung</span>
-        <div class="sticky top-0 z-10 flex flex-wrap gap-1 rounded-t-lg border border-b-0 border-neutral-300 bg-neutral-100 p-1 text-sm" data-toolbar>
+        <div class="sticky top-16 z-10 flex flex-wrap gap-1 rounded-t-lg border border-b-0 border-neutral-300 bg-neutral-100 p-1 text-sm" data-toolbar>
           <button type="button" class={tb} data-cmd="bold" title="Đậm (Ctrl+B)"><b>B</b></button>
           <button type="button" class={tb} data-cmd="italic" title="Nghiêng (Ctrl+I)"><i>I</i></button>
           <button type="button" class={tb} data-cmd="underline" title="Gạch chân (Ctrl+U)"><u>U</u></button>
@@ -124,7 +135,7 @@ const tb = 'grid h-9 min-w-9 place-items-center rounded-md px-2 font-semibold ho
       </details>
     </div>
 
-    <div class="grid gap-4 xl:sticky xl:top-4">
+    <div class="grid gap-4 xl:sticky xl:top-20">
       <div class={box}>
         <h2 class="mb-3 font-bold">Xuất bản</h2>
         <label for="sectionId" class={label}>Mục (ngôn ngữ)</label>
@@ -137,22 +148,12 @@ const tb = 'grid h-9 min-w-9 place-items-center rounded-md px-2 font-semibold ho
           {publishedAt && <div>Xuất bản lúc: <b>{formatDate(publishedAt)}</b></div>}
           {isPublished && <div>Lượt xem: <b>{views.toLocaleString('vi')}</b> · <a href={permalink} target="_blank" class="text-brand hover:underline">Xem bài viết ↗</a></div>}
         </dl>
-        <div class="mt-4 flex items-center gap-2">
-          {
-            isPublished ? (
-              <>
-                <button name="status" value="draft" class="text-sm text-neutral-500 hover:text-brand hover:underline" data-confirm="Chuyển bài về nháp? Bài sẽ ẩn khỏi web.">Chuyển về nháp</button>
-                <button name="status" value="published" data-save-default class="ml-auto rounded-lg bg-brand px-5 py-2.5 font-semibold text-white hover:bg-brand-dark">Cập nhật</button>
-              </>
-            ) : (
-              <>
-                <button name="status" value="draft" data-save-default class="rounded-lg border border-neutral-300 px-3 py-2.5 text-sm font-semibold hover:bg-neutral-50">Lưu nháp</button>
-                <button name="status" value="published" class="ml-auto rounded-lg bg-brand px-5 py-2.5 font-semibold text-white hover:bg-brand-dark">Đăng</button>
-              </>
-            )
-          }
-        </div>
-        <p class="mt-2 text-right text-xs text-neutral-400">Ctrl+S để {isPublished ? 'cập nhật' : 'lưu nháp'}</p>
+        <p class="mt-2 text-xs text-neutral-400">Ctrl+S để {isPublished ? 'cập nhật' : 'lưu nháp'}</p>
+      </div>
+
+      <div class={box}>
+        <label for="excerpt" class={label}>Mô tả ngắn</label>
+        <textarea id="excerpt" name="excerpt" rows="4" maxlength="300" class={input} placeholder="1–2 câu, hiện trên thẻ truyện và trong kết quả Google">{values.excerpt}</textarea>
       </div>
 
       <div class={box}>
@@ -217,7 +218,7 @@ const tb = 'grid h-9 min-w-9 place-items-center rounded-md px-2 font-semibold ho
   import StarterKit from '@tiptap/starter-kit';
   import Image from '@tiptap/extension-image';
   import { Placeholder } from '@tiptap/extensions';
-  import { compressToWebp, describe, uploadImage } from '../../../scripts/webp';
+  import { compressToWebp, describe, uploadImage, uploadShareImage } from '../../../scripts/webp';
   import { slugify } from '../../../lib/slug';
 
   const form = document.querySelector<HTMLFormElement>('[data-story-form]')!;
@@ -328,6 +329,8 @@ const tb = 'grid h-9 min-w-9 place-items-center rounded-md px-2 font-semibold ho
     try {
       const c = await compressToWebp(f, 1600);
       const { key, url } = await uploadImage(c, 'covers');
+      // Bản JPEG để hiện ảnh khi chia sẻ link lên Zalo / Messenger. Lỗi thì bỏ qua: link vẫn dùng ảnh bìa gốc.
+      await uploadShareImage(f, key).catch((e) => console.warn(e));
       coverKey.value = key;
       coverImg.src = url;
       coverImg.classList.remove('hidden');
@@ -361,10 +364,11 @@ const tb = 'grid h-9 min-w-9 place-items-center rounded-md px-2 font-semibold ho
   addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault();
-      form.requestSubmit(form.querySelector<HTMLButtonElement>('[data-save-default]'));
+      // Nút nằm trên header (ngoài <form>, gắn bằng form="story-form") nên tìm trong cả trang.
+      form.requestSubmit(document.querySelector<HTMLButtonElement>('[data-save-default]'));
     }
   });
-  for (const b of form.querySelectorAll<HTMLButtonElement>('[data-confirm]')) {
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[form="story-form"][data-confirm]')) {
     b.addEventListener('click', (e) => {
       if (!confirm(b.dataset.confirm!)) e.preventDefault();
     });

@@ -40,28 +40,54 @@ export async function uploadImage(c: Compressed, folder: 'covers' | 'content') {
   return json as { key: string; url: string };
 }
 
-/**
- * Bản JPEG của ảnh bìa, dùng làm ảnh xem trước khi chia sẻ link (og:image).
- * Zalo / Messenger không chắc đọc được WebP, nên lưu thêm một bản JPEG cạnh ảnh bìa.
- */
-export async function uploadShareImage(file: File, coverKey: string, maxSide = 1200) {
-  const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+/** Kích thước chuẩn Open Graph (1.91:1) để link bài hiện ảnh xem trước trên Zalo / Messenger / Facebook. */
+export const SHARE_IMG_W = 1200;
+export const SHARE_IMG_H = 630;
+
+/** Cắt ảnh về đúng 1200x630 kiểu "cover" (lấp đầy khung, cắt bớt phần thừa ở cạnh dài hơn), xuất JPEG. */
+async function cropToShareJpeg(bmp: ImageBitmap): Promise<Blob> {
+  const scale = Math.max(SHARE_IMG_W / bmp.width, SHARE_IMG_H / bmp.height);
+  const sw = SHARE_IMG_W / scale;
+  const sh = SHARE_IMG_H / scale;
   const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bmp.width * scale);
-  canvas.height = Math.round(bmp.height * scale);
+  canvas.width = SHARE_IMG_W;
+  canvas.height = SHARE_IMG_H;
   const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = '#fff'; // ảnh PNG trong suốt -> nền trắng thay vì đen
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  bmp.close();
+  ctx.fillRect(0, 0, SHARE_IMG_W, SHARE_IMG_H);
+  ctx.drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, 0, 0, SHARE_IMG_W, SHARE_IMG_H);
   const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.85));
   if (!blob) throw new Error('Không tạo được ảnh chia sẻ');
+  return blob;
+}
+
+async function postShareImage(blob: Blob, coverKey: string) {
   const fd = new FormData();
   fd.append('file', new File([blob], 'share.jpg', { type: 'image/jpeg' }));
   fd.append('shareOf', coverKey);
   const res = await fetch('/api/admin/upload', { method: 'POST', body: fd });
   if (!res.ok) throw new Error(`Upload ảnh chia sẻ lỗi (${res.status})`);
+}
+
+/**
+ * Bản JPEG 1200x630 của ảnh bìa, dùng làm ảnh xem trước khi chia sẻ link (og:image).
+ * Zalo / Messenger không chắc đọc được WebP, nên lưu thêm một bản JPEG cạnh ảnh bìa.
+ */
+export async function uploadShareImage(file: File, coverKey: string) {
+  const bmp = await createImageBitmap(file);
+  const blob = await cropToShareJpeg(bmp);
+  bmp.close();
+  await postShareImage(blob, coverKey);
+}
+
+/** Tạo lại ảnh chia sẻ từ ảnh bìa đã có sẵn trên server. Dùng để backfill bìa cũ (upload trước khi có tính năng này). */
+export async function regenerateShareImage(coverKey: string) {
+  const res = await fetch(`/media/${coverKey}`);
+  if (!res.ok) throw new Error(`Không tải được ảnh bìa (${res.status})`);
+  const bmp = await createImageBitmap(await res.blob());
+  const blob = await cropToShareJpeg(bmp);
+  bmp.close();
+  await postShareImage(blob, coverKey);
 }
 
 export const formatBytes = (n: number) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');

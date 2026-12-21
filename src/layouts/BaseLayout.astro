@@ -10,6 +10,8 @@ interface Props {
   title: string;
   description?: string;
   image?: string; // ảnh Open Graph (ảnh bìa truyện)
+  /** true nếu `image` là ảnh chia sẻ JPEG 1200x630 chuẩn (xem SHARE_IMG_W/H ở scripts/webp.ts). Thiếu kích thước thì Facebook/Zalo thường không hiện ảnh ở lần chia sẻ đầu của một link mới. */
+  imageIsStandardJpeg?: boolean;
   type?: 'website' | 'article';
   noindex?: boolean;
   /** Mã ngôn ngữ của nội dung (de, fr, ja...) cho <html lang>, giúp Google và AdSense nhận đúng ngôn ngữ. */
@@ -23,7 +25,7 @@ interface Props {
   noAds?: boolean;
 }
 
-const { title, description = 'Read · Watch · Feel – new stories in many languages every day.', image, type = 'website', noindex, lang = 'en', section, noAds = false } = Astro.props;
+const { title, description = 'Read · Watch · Feel – new stories in many languages every day.', image, imageIsStandardJpeg = false, type = 'website', noindex, lang = 'en', section, noAds = false } = Astro.props;
 const fullTitle = title === SITE_NAME ? title : `${title} | ${SITE_NAME}`;
 const canonical = new URL(Astro.url.pathname + Astro.url.search, Astro.site);
 const { adsense_client } = await getSettings();
@@ -59,7 +61,7 @@ const ogImage = new URL(image || DEFAULT_OG, Astro.site ?? Astro.url).href;
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:alt" content={fullTitle} />
     {
-      !image && (
+      (!image || imageIsStandardJpeg) && (
         <>
           <meta property="og:image:type" content="image/jpeg" />
           <meta property="og:image:width" content="1200" />

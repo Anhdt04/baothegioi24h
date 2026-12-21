@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNotNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { adSlots, categories, sections, stories, storyTags, tags } from '../../db/schema';
 import { slugify } from '../slug';
 import { getDb } from './db';
@@ -35,6 +35,15 @@ export async function adminListStories(opts: { q?: string; status?: string; sect
     db.select({ total: count() }).from(stories).where(where),
   ]);
   return { items, total, pages: Math.max(1, Math.ceil(total / pageSize)) };
+}
+
+/** Truyện có ảnh bìa, để tạo lại ảnh chia sẻ (og:image) hàng loạt — xem /admin, nút "Tạo lại ảnh chia sẻ". */
+export async function adminListCoverKeys() {
+  const db = getDb();
+  return db
+    .select({ id: stories.id, title: stories.title, coverKey: stories.coverKey })
+    .from(stories)
+    .where(isNotNull(stories.coverKey));
 }
 
 export async function adminStats() {

@@ -55,6 +55,12 @@ const btn = 'grid size-9 place-items-center rounded-lg text-lg hover:bg-neutral-
     <a href="/admin/stories/new" class="rounded-lg bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark">+ Thêm truyện</a>
   </div>
 
+  <div class="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-white p-3 text-sm">
+    <button type="button" data-regen-share class="rounded-lg bg-neutral-800 px-3 py-1.5 font-semibold text-white hover:bg-neutral-700">Tạo lại ảnh chia sẻ (bìa cũ)</button>
+    <span class="text-neutral-500">Dựng lại ảnh JPEG 1200×630 hiện khi dán link lên Zalo/Messenger, cho các bìa upload trước khi có tính năng này.</span>
+    <span data-regen-msg class="font-medium"></span>
+  </div>
+
   <div class="overflow-x-auto rounded-xl bg-white">
     <table class="w-full text-sm">
       <thead class="border-b text-left text-xs text-neutral-500">
@@ -117,4 +123,29 @@ const btn = 'grid size-9 place-items-center rounded-lg text-lg hover:bg-neutral-
       </nav>
     )
   }
+
+  <script>
+    import { regenerateShareImage } from '../../scripts/webp';
+
+    const btn = document.querySelector<HTMLButtonElement>('[data-regen-share]')!;
+    const msg = document.querySelector<HTMLElement>('[data-regen-msg]')!;
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      const rows = (await (await fetch('/api/admin/cover-keys')).json()) as { id: number; title: string; coverKey: string }[];
+      let ok = 0;
+      let fail = 0;
+      for (const [i, r] of rows.entries()) {
+        msg.textContent = `Đang xử lý ${i + 1}/${rows.length}: ${r.title}…`;
+        try {
+          await regenerateShareImage(r.coverKey);
+          ok++;
+        } catch (e) {
+          fail++;
+          console.warn(`Lỗi tạo ảnh chia sẻ cho "${r.title}":`, e);
+        }
+      }
+      msg.textContent = `Xong: ${ok} ảnh thành công${fail ? `, ${fail} lỗi (xem console)` : ''}.`;
+      btn.disabled = false;
+    });
+  </script>
 </AdminLayout>

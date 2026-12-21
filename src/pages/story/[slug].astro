@@ -58,6 +58,7 @@ const jsonLd = {
   title={story.seoTitle ?? story.title}
   description={story.seoDescription ?? story.excerpt ?? undefined}
   image={shareImage}
+  imageIsStandardJpeg={!!story.coverKey}
   type="article"
   lang={section?.lang}
   section={section?.slug}

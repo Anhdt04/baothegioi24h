@@ -1,0 +1,24 @@
+---
+// Google Analytics 4. Mã lấy từ Admin → Cài đặt. Phải đặt TRƯỚC script AdSense để mặc định đồng ý cookie có hiệu lực trước.
+interface Props {
+  id: string;
+}
+const { id } = Astro.props;
+// EEA + Anh + Thuỵ Sĩ: mặc định từ chối cookie, chờ khách đồng ý ở thông báo của AdSense (Privacy & messaging).
+const consentRegions = [
+  'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL',
+  'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'LI', 'NO', 'GB', 'CH',
+];
+---
+
+<script is:inline define:vars={{ id, consentRegions }}>
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function () { window.dataLayer.push(arguments); };
+  window.gtag('consent', 'default', {
+    ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied',
+    region: consentRegions, wait_for_update: 500,
+  });
+  window.gtag('js', new Date());
+  window.gtag('config', id);
+</script>
+<script is:inline async src={`https://www.googletagmanager.com/gtag/js?id=${id}`}></script>

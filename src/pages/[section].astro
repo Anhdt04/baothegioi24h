@@ -5,6 +5,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import StoryListing from '../components/story/StoryListing.astro';
 import { getSection, listPage } from '../lib/server/stories';
 import { pageParam } from '../lib/format';
+import { ui } from '../lib/i18n';
 
 const section = await getSection(Astro.params.section!);
 if (!section) return Astro.rewrite('/404');
@@ -16,6 +17,6 @@ if (page > pages) return Astro.rewrite('/404');
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
 ---
 
-<BaseLayout title={section.name} noAds={items.length === 0} description={`${section.name} – ${total} stories on BaoTheGioi24h.`} lang={section.lang} section={section.slug}>
+<BaseLayout title={section.name} noAds={items.length === 0} description={`${section.name} – ${ui(section.lang).sectionDesc}`} lang={section.lang} section={section.slug}>
   <StoryListing title={section.name} subtitle={`${total} stories`} items={items} page={page} pages={pages} />
 </BaseLayout>

@@ -5,7 +5,7 @@ import { getSettings } from '../lib/server/settings';
 // Không prerender: email liên hệ lấy từ Cài đặt. Cache CDN 1 giờ.
 const { contact_email } = await getSettings();
 // Đổi ngày này mỗi khi sửa nội dung chính sách.
-const UPDATED = 'December 16, 2026';
+const UPDATED = 'December 22, 2026';
 const domain = Astro.site?.hostname ?? 'baothegioi24h.com';
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
 ---
@@ -22,7 +22,7 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-
   <h2>1. Information we collect</h2>
   <p><b>Information you give us.</b> You can read the Site without creating an account. We do not ask for your name, address or phone number. If you subscribe to email updates, we collect your email address and the date you subscribed. If you email us, we receive your email address and whatever you choose to write.</p>
   <p><b>Information collected automatically.</b> When you visit the Site, our hosting and security provider processes technical data such as your IP address, browser type, device type, pages requested, referring page and the date and time of the request. This is needed to deliver pages, keep the Site secure and prevent abuse. We also count how many times each story is read; this count is anonymous and is not linked to you.</p>
-  <p><b>Information collected by third parties.</b> Advertising partners, video and font providers described below may collect information through cookies and similar technologies when you visit the Site.</p>
+  <p><b>Information collected by third parties.</b> Advertising, analytics, video and font providers described below may collect information through cookies and similar technologies when you visit the Site.</p>
 
   <h2>2. How we use information</h2>
   <ul>
@@ -48,6 +48,7 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-
 
   <h2>4. Other third-party services</h2>
   <ul>
+    <li><b>Google Analytics</b> helps us understand how the Site is used, for example which pages are read, how visitors find us, and their approximate location and device type. It uses cookies to tell visits apart. In the European Economic Area, the United Kingdom and Switzerland these cookies are not set unless you consent; without consent, Google only receives limited measurement data without cookies. You can opt out anywhere with the <a href="https://tools.google.com/dlpage/gaoptout" rel="noopener">Google Analytics opt-out browser add-on</a>.</li>
     <li><b>Cloudflare</b> hosts the Site, stores its data and protects it from attacks. It processes technical data such as IP addresses on our behalf. See the <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Cloudflare Privacy Policy</a>.</li>
     <li><b>YouTube</b> videos on story pages are loaded only when you click play, using YouTube's privacy-enhanced mode (youtube-nocookie.com). Once you start a video, YouTube (Google) may collect information and set cookies under the <a href="https://policies.google.com/privacy" rel="noopener">Google Privacy Policy</a>.</li>
     <li><b>Google Fonts</b> provides the fonts used on the Site. To deliver them, Google receives your IP address and browser information. See the <a href="https://developers.google.com/fonts/faq/privacy" rel="noopener">Google Fonts privacy FAQ</a>.</li>
@@ -55,7 +56,7 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-
   </ul>
 
   <h2>5. Data stored in your browser</h2>
-  <p>Besides the advertising cookies described above, the Site itself stores only the following in your browser. They are not used to identify you or to track you on other sites, and they are not shared with anyone.</p>
+  <p>Besides the advertising and analytics cookies described above, the Site itself stores only the following in your browser. They are not used to identify you or to track you on other sites, and they are not shared with anyone.</p>
   <ul>
     <li><b>Text size</b> (local storage): if you change the text size on a story page, your choice is saved so it is kept next time. It stays until you clear your browser data.</li>
     <li><b>View counting</b> (session storage): a small marker so that one visit to a story is counted only once. It is deleted when you close the browser tab.</li>
@@ -74,7 +75,7 @@ Astro.response.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-
   <h2>8. Legal bases (EEA, UK and Switzerland)</h2>
   <p>If data protection laws such as the GDPR apply to you, we process your information on these legal bases:</p>
   <ul>
-    <li><b>Consent</b>: for email updates and for personalised advertising cookies. You can withdraw consent at any time.</li>
+    <li><b>Consent</b>: for email updates and for personalised advertising and analytics cookies. You can withdraw consent at any time.</li>
     <li><b>Legitimate interests</b>: to run, secure and improve the Site and to show non-personalised ads.</li>
     <li><b>Legal obligation</b>: where we must keep or disclose information by law.</li>
   </ul>

@@ -9,7 +9,7 @@ import StayUpdated from '../../components/home/StayUpdated.astro';
 import Icon from '../../components/common/Icon.astro';
 import { getAdjacent, getBySlug, getStoryTags, listRelated, listTrending } from '../../lib/server/stories';
 import { mediaUrl, shareImageKey } from '../../lib/server/storage';
-import { formatDate, formatViews, readMinutes } from '../../lib/format';
+import { formatDate, formatViews, htmlToText, oneLine, readMinutes } from '../../lib/format';
 import { ui } from '../../lib/i18n';
 import { youtubeId, youtubeStart } from '../../lib/video';
 
@@ -44,7 +44,7 @@ const pageUrl = new URL(`/story/${story.slug}`, Astro.site).href;
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Article',
-  headline: story.title,
+  headline: oneLine(story.title),
   description: story.excerpt ?? undefined,
   image: story.coverKey ? new URL(mediaUrl(story.coverKey), Astro.site).href : undefined,
   datePublished: story.publishedAt?.toISOString(),
@@ -55,8 +55,8 @@ const jsonLd = {
 ---
 
 <BaseLayout
-  title={story.seoTitle ?? story.title}
-  description={story.seoDescription ?? story.excerpt ?? undefined}
+  title={story.seoTitle || story.title}
+  description={story.seoDescription || story.excerpt || htmlToText(story.contentHtml) || undefined}
   image={shareImage}
   imageIsStandardJpeg={!!story.coverKey}
   type="article"

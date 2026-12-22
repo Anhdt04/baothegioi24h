@@ -74,7 +74,7 @@ baothegioi24h/
     │       ├── stories.ts    # truy vấn truyện cho trang người đọc (có phân trang, lọc danh mục/tag/tìm kiếm)
     │       ├── ads.ts        # cấu hình vị trí quảng cáo
     │       ├── admin.ts      # đọc/ghi cho trang quản trị: truyện, danh mục, tag, quảng cáo
-    │       └── settings.ts   # cài đặt chung (AdSense client, email, mạng xã hội)
+    │       └── settings.ts   # cài đặt chung (AdSense client, GA4, email, mạng xã hội)
     ├── scripts/webp.ts       # nén ảnh WebP trên trình duyệt + upload (chỉ dùng ở admin)
     ├── middleware.ts         # chặn /admin, /api/admin khi chưa đăng nhập
     ├── layouts/              # BaseLayout (SEO/OG), StaticPage, AdminLayout

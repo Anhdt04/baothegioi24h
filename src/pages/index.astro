@@ -22,7 +22,7 @@ const blocks = (await Promise.all(sections.map(async (s) => ({ section: s, items
 Astro.response.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
 ---
 
-<BaseLayout title="BaoTheGioi24h" description="Discover incredible stories – Read · Watch · Feel the emotion.">
+<BaseLayout title="Short Stories in Many Languages" description="Read short stories about family, love, drama and second chances in English, German, French, Spanish, Japanese and Chinese. Free to read online.">
   <div class="w">
     <HeroSlider slides={slider} />
     <AdSlot position="header" />

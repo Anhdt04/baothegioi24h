@@ -1,7 +1,7 @@
 ---
 // Vị trí đặt quảng cáo AdSense. Mã + bật/tắt lấy từ bảng ad_slots (sửa trong admin).
 // Giữ sẵn chiều cao tối thiểu để tránh nhảy layout (CLS) khi quảng cáo tải.
-// Xem thử bố cục: thêm ?ads=preview vào URL → mọi vị trí hiện khung giả (kể cả vị trí đề xuất chưa có trong admin).
+// Xem thử bố cục (chỉ khi chạy dev, bản production không bao giờ hiện khung giả): thêm ?ads=preview vào URL → mọi vị trí hiện khung giả (kể cả vị trí đề xuất chưa có trong admin).
 import { getAdSlot, type AdSlotKey } from '../../lib/server/ads';
 
 /** Vị trí đề xuất: chỉ hiện ở chế độ xem thử, chưa có trong admin. */
@@ -22,7 +22,7 @@ const PREVIEW: Record<AdSlotKey | ProposedKey, { label: string; size: string; pr
   rail_right: { label: 'Cột phải (đề xuất)', size: '160×600 · chỉ màn ≥1600px', proposed: true },
   infeed: { label: 'Xen giữa danh sách (đề xuất)', size: 'In-feed responsive', proposed: true },
 };
-const preview = Astro.url.searchParams.get('ads') === 'preview';
+const preview = import.meta.env.DEV && Astro.url.searchParams.get('ads') === 'preview';
 const p = PREVIEW[position];
 
 let ad: Awaited<ReturnType<typeof getAdSlot>> | null = null;
@@ -41,7 +41,7 @@ const live = ad?.enabled && ad.code;
       <small>{p.size}</small>
     </div>
   ) : (
-    live && <div class="ad" data-ad-slot={position} set:html={ad!.code} />
+    live && <div class:list={['ad', `ad-${position}`]} data-ad-slot={position} set:html={ad!.code} />
   )
 }
 

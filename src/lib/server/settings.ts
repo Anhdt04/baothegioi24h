@@ -3,7 +3,8 @@ import { settings } from '../../db/schema';
 
 /** Cấu hình chung (bảng settings, sửa ở /admin/settings). */
 export const SETTING_FIELDS = [
-  { key: 'adsense_client', label: 'Google AdSense client ID', placeholder: 'ca-pub-0000000000000000', hint: 'Điền khi AdSense đã duyệt. Có giá trị thì script AdSense được chèn vào mọi trang.' },
+  { key: 'adsense_client', label: 'Google AdSense client ID', placeholder: 'ca-pub-0000000000000000', hint: 'Điền ngay khi nộp đơn xin AdSense (không đợi duyệt): Google cần mã này trên web để xác minh. Có giá trị thì web tự chèn script AdSense và tạo ads.txt.' },
+  { key: 'ga4_id', label: 'Google Analytics (GA4) Measurement ID', placeholder: 'G-XXXXXXXXXX', hint: 'Lấy ở Google Analytics → Quản trị → Luồng dữ liệu → Web. Có giá trị thì GA4 được chèn vào mọi trang đọc (không tính trang quản trị). Để trống là tắt.' },
   { key: 'contact_email', label: 'Email liên hệ', placeholder: 'contact@baothegioi24h.com', hint: 'Hiện ở trang Contact và About.' },
   { key: 'facebook_url', label: 'Facebook', placeholder: 'https://facebook.com/...', hint: '' },
   { key: 'youtube_url', label: 'YouTube', placeholder: 'https://youtube.com/@...', hint: '' },
@@ -15,6 +16,7 @@ export type Settings = Record<SettingKey, string>;
 
 const DEFAULTS: Settings = {
   adsense_client: '',
+  ga4_id: '',
   contact_email: 'contact@baothegioi24h.com',
   facebook_url: '',
   youtube_url: '',
